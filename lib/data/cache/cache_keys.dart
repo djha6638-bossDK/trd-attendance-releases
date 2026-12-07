@@ -14,6 +14,11 @@ class CacheKeys {
 
   static String staff(String uid) => '$namespace.staff.$uid';
 
+  /// Cached full staff list for the admin dashboard, keyed by the admin's
+  /// uid. The prune pass only understands today/month keys and leaves this
+  /// (and other) key types untouched.
+  static String staffList(String uid) => '$namespace.staffall.$uid';
+
   static String today(String uid, String dateKey) =>
       '$namespace.today.$uid.$dateKey';
 

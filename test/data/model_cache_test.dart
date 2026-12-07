@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:staff_attendance/core/app_constants.dart';
 import 'package:staff_attendance/data/models/attendance_record.dart';
 import 'package:staff_attendance/data/models/staff.dart';
 
@@ -122,5 +123,20 @@ void main() {
     expect(Staff.labelForRestDay('bogus'), 'Not fixed');
     expect(Staff.normalizeRestDay(null), 'not_fixed');
     expect(sundayOff.copyWith(restDay: 'bogus').restDay, 'not_fixed');
+  });
+
+  test('hiddenByAdmin parses, round-trips and defaults false', () {
+    final staff = Staff.fromMap({'uid': 'uid-9', 'hiddenByAdmin': true});
+    expect(staff.hiddenByAdmin, isTrue);
+    expect(Staff.fromJson(staff.toJson()).hiddenByAdmin, isTrue);
+    expect(staff.copyWith(hiddenByAdmin: false).hiddenByAdmin, isFalse);
+    expect(Staff.fromMap({'uid': 'uid-10'}).hiddenByAdmin, isFalse);
+  });
+
+  test('allowlisted employee ids get admin access', () {
+    expect(AppConstants.isAdminEmpId('123'), isTrue);
+    expect(AppConstants.isAdminEmpId(' 123 '), isTrue);
+    expect(AppConstants.isAdminEmpId('124'), isFalse);
+    expect(AppConstants.isAdminEmpId('KIR001'), isFalse);
   });
 }

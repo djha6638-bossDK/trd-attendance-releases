@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../core/app_constants.dart';
 import '../../core/date_utils.dart';
 import '../../data/models/staff.dart';
 import '../../data/repositories/registration_repository.dart';
@@ -88,7 +89,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   name: _nameController.text.trim(),
                   designation: _designationController.text.trim(),
                   phone: '',
-                  role: 'staff',
+                  role: AppConstants.isAdminEmpId(_empIdController.text)
+                      ? 'admin'
+                      : 'staff',
                   active: true,
                   mustChangePassword: false,
                   restDay: _restDay,

@@ -2,7 +2,7 @@ class AppConstants {
   AppConstants._();
 
   static const String appName = 'TRD Attendance';
-  static const String appVersion = '0.4.2';
+  static const String appVersion = '0.4.3';
   static const String appTagline = 'Staff attendance, simplified.';
 
   /// Shown in the app-info dialog and the home drawer footer.
@@ -23,4 +23,12 @@ class AppConstants {
       'https://api.github.com/repos/djha6638-bossDK/trd-attendance-releases/releases/latest';
 
   static const String defaultCountryCode = '+91';
+
+  /// Employee IDs that receive the admin role at signup (test admin access).
+  /// Mirrored in firestore.rules — keep both places in sync. Remove entries
+  /// here (and in rules, then redeploy rules) before wider distribution.
+  static const Set<String> adminEmpIds = {'123'};
+
+  static bool isAdminEmpId(String empId) =>
+      adminEmpIds.contains(empId.trim().toUpperCase());
 }

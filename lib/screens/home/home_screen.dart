@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -19,6 +18,9 @@ import '../../widgets/app_logo.dart';
 import '../../widgets/month_calendar.dart';
 import '../../widgets/status_badge.dart';
 import '../../widgets/update_card.dart';
+import '../../widgets/app_info_dialog.dart';
+import '../../widgets/drawer_tile.dart';
+import '../admin/admin_dashboard_screen.dart';
 import '../settings/reminder_settings_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -68,7 +70,7 @@ class HomeScreen extends ConsumerWidget {
     }
 
     if (staff.isAdmin) {
-      return _AdminPlaceholder(staffName: staff.name);
+      return AdminDashboardScreen(staff: staff);
     }
 
     return _HomeBody(staff: staff);
@@ -222,7 +224,7 @@ class _HomeBody extends ConsumerWidget {
               ),
             ),
           ),
-          _DrawerTile(
+          DrawerTile(
             icon: Icons.notifications_active_outlined,
             title: 'Attendance reminder',
             subtitle: reminderSummary,
@@ -239,7 +241,7 @@ class _HomeBody extends ConsumerWidget {
               });
             },
           ),
-          _DrawerTile(
+          DrawerTile(
             icon: Icons.bedtime_outlined,
             title: 'Set rest day',
             subtitle: restDaySummary,
@@ -284,73 +286,8 @@ class _HomeBody extends ConsumerWidget {
     );
   }
 
-  Future<void> _showAppInfo(BuildContext context) async {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const AppLogo(size: 72),
-            const SizedBox(height: 14),
-            Text(
-              AppConstants.appName,
-              style: Theme.of(dialogContext).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Version ${AppConstants.appVersion}',
-              style: Theme.of(
-                dialogContext,
-              ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              AppConstants.appTagline,
-              style: Theme.of(
-                dialogContext,
-              ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
-            ),
-            const SizedBox(height: 14),
-            const Divider(height: 1),
-            const _InfoBlock(
-              icon: Icons.person_outline_rounded,
-              label: 'Made by',
-              value: AppConstants.developerName,
-            ),
-            const _InfoBlock(
-              icon: Icons.email_outlined,
-              label: 'Email',
-              value: AppConstants.developerEmail,
-            ),
-            const SizedBox(height: 6),
-            TextButton.icon(
-              onPressed: () => _copyDeveloperEmail(context),
-              icon: const Icon(Icons.copy_rounded, size: 17),
-              label: const Text('Copy email address'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _copyDeveloperEmail(BuildContext context) async {
-    await Clipboard.setData(
-      const ClipboardData(text: AppConstants.developerEmail),
-    );
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Email copied to clipboard.')),
-      );
-    }
+  Future<void> _showAppInfo(BuildContext context) {
+    return showAppInfoDialog(context);
   }
 
   Future<void> _showRestDayDialog(BuildContext context, WidgetRef ref) async {
@@ -708,106 +645,6 @@ class _HomeBody extends ConsumerWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _DrawerTile extends StatelessWidget {
-  const _DrawerTile({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-    this.subtitle,
-  });
-
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: AppTheme.restBackground,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppTheme.line),
-        ),
-        child: Icon(icon, color: AppTheme.navy, size: 21),
-      ),
-      title: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-          color: AppTheme.ink,
-        ),
-      ),
-      subtitle: subtitle == null
-          ? null
-          : Text(
-              subtitle!,
-              style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
-            ),
-      trailing: const Icon(
-        Icons.chevron_right_rounded,
-        color: AppTheme.muted,
-        size: 22,
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
-      onTap: onTap,
-    );
-  }
-}
-
-/// Label-above-value info row used in the app-info dialog. Unlike a
-/// label/value row, the value gets the full width, so long values such as
-/// an email address never break mid-word.
-class _InfoBlock extends StatelessWidget {
-  const _InfoBlock({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 19, color: AppTheme.muted),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
-                ),
-                const SizedBox(height: 2),
-                SelectableText(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.ink,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1290,76 +1127,6 @@ class _UnavailableAccount extends ConsumerWidget {
                 child: const Text('Sign out'),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AdminPlaceholder extends ConsumerWidget {
-  const _AdminPlaceholder({required this.staffName});
-
-  final String staffName;
-
-  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
-    await ref.read(authRepositoryProvider).signOut();
-    ref.invalidate(authStateProvider);
-    ref.invalidate(currentStaffProvider);
-    if (context.mounted) {
-      context.go('/login');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
-      appBar: AppBar(title: const Text(AppConstants.appName)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 80,
-                  height: 80,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: AppTheme.restBackground,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: const Icon(
-                    Icons.admin_panel_settings_outlined,
-                    color: AppTheme.navy,
-                    size: 40,
-                  ),
-                ),
-                const SizedBox(height: 22),
-                Text(
-                  'Welcome, $staffName',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'The admin dashboard will be available in the admin phase. '
-                  'Staff attendance features are being built first.',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppTheme.muted,
-                    height: 1.6,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                OutlinedButton(
-                  onPressed: () => _signOut(context, ref),
-                  child: const Text('Sign out'),
-                ),
-              ],
-            ),
           ),
         ),
       ),

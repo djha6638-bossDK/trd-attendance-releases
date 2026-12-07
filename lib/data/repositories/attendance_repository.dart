@@ -194,6 +194,37 @@ class AttendanceRepository {
     return records;
   }
 
+  // ---------------------------------------------------------------------------
+  // Admin dashboard reads (fresh server queries, no caching)
+  // ---------------------------------------------------------------------------
+
+  /// Every attendance record for one date, for the admin dashboard.
+  /// Admin-only: security rules reject this for normal users. Sorted by the
+  /// caller (single-field equality needs no composite index).
+  Future<List<AttendanceRecord>> fetchAttendanceForDate(String dateKey) async {
+    final snapshot = await _attendance
+        .where('date', isEqualTo: dateKey)
+        .get(const GetOptions(source: Source.server));
+    return snapshot.docs.map(AttendanceRecord.fromDoc).toList();
+  }
+
+  /// One staff member's attendance for a month, for the admin detail view.
+  /// Admin-only: security rules reject this for normal users.
+  Future<List<AttendanceRecord>> fetchAttendanceForUserMonth(
+    String uid,
+    DateTime month,
+  ) async {
+    final start = AppDate.key(AppDate.monthStart(month));
+    final end = AppDate.key(AppDate.nextMonthStart(month));
+    final snapshot = await _attendance
+        .where('uid', isEqualTo: uid)
+        .where('date', isGreaterThanOrEqualTo: start)
+        .where('date', isLessThan: end)
+        .orderBy('date')
+        .get(const GetOptions(source: Source.server));
+    return snapshot.docs.map(AttendanceRecord.fromDoc).toList();
+  }
+
   Future<bool> refreshMonthIfStale(String uid, DateTime month) async {
     final cached = await readMonthCached(uid, month);
     final isCurrentMonth = AppDate.isSameMonth(month, AppDate.todayIst());

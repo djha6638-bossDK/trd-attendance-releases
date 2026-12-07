@@ -1,0 +1,164 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:staff_attendance/app/theme.dart';
+import 'package:staff_attendance/core/date_utils.dart';
+import 'package:staff_attendance/data/models/attendance_record.dart';
+import 'package:staff_attendance/data/models/staff.dart';
+import 'package:staff_attendance/data/models/staff_today_status.dart';
+import 'package:staff_attendance/providers/admin_providers.dart';
+import 'package:staff_attendance/screens/admin/admin_dashboard_screen.dart';
+
+void main() {
+  Staff staffUser(String uid, String name, String empId, String designation) {
+    return Staff(
+      uid: uid,
+      empId: empId,
+      name: name,
+      designation: designation,
+      phone: '',
+      role: 'staff',
+      active: true,
+      mustChangePassword: false,
+    );
+  }
+
+  AttendanceRecord recordFor(
+    Staff who,
+    AttendanceStatus status, {
+    String? station,
+  }) {
+    final dateKey = AppDate.key(AppDate.todayIst());
+    return AttendanceRecord(
+      id: '${dateKey}_${who.uid}',
+      uid: who.uid,
+      phone: who.phone,
+      empId: who.empId,
+      staffName: who.name,
+      date: dateKey,
+      status: status,
+      station: station,
+      remark: null,
+      markedAt: DateTime.utc(2026, 12, 7, 4, 0),
+      updatedAt: DateTime.utc(2026, 12, 7, 4, 0),
+      source: 'self',
+    );
+  }
+
+  const admin = Staff(
+    uid: 'admin-1',
+    empId: '123',
+    name: 'Admin One',
+    designation: 'Officer',
+    phone: '',
+    role: 'admin',
+    active: true,
+    mustChangePassword: false,
+  );
+
+  final rahul = staffUser('u1', 'Rahul Kumar', 'KIR001', 'Technician');
+  final priya = staffUser('u2', 'Priya Singh', 'KIR002', 'Clerk');
+  final amit = staffUser('u3', 'Amit Verma', 'KIR003', 'Khalasi');
+  final hiddenUser = Staff(
+    uid: 'u9',
+    empId: 'KIR099',
+    name: 'Hidden User',
+    designation: 'Technician',
+    phone: '',
+    role: 'staff',
+    active: true,
+    mustChangePassword: false,
+    hiddenByAdmin: true,
+  );
+
+  final rahulRecord = recordFor(
+    staffUser('u1', 'Rahul Kumar', 'KIR001', 'Technician'),
+    AttendanceStatus.onDuty,
+    station: 'Main gate',
+  );
+
+  AdminDashboardData dashboardData() => AdminDashboardData(
+    visible: [
+      StaffTodayStatus(
+        staff: staffUser('u1', 'Rahul Kumar', 'KIR001', 'Technician'),
+        today: rahulRecord,
+      ),
+      StaffTodayStatus(
+        staff: staffUser('u2', 'Priya Singh', 'KIR002', 'Clerk'),
+        today: recordFor(
+          staffUser('u2', 'Priya Singh', 'KIR002', 'Clerk'),
+          AttendanceStatus.leave,
+        ),
+      ),
+      StaffTodayStatus(
+        staff: staffUser('u3', 'Amit Verma', 'KIR003', 'Khalasi'),
+        today: null,
+      ),
+    ],
+    hidden: [hiddenUser],
+  );
+
+  Future<void> pumpDashboard(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          adminDashboardProvider.overrideWith(
+            (ref, uid) async => dashboardData(),
+          ),
+          adminStaffMonthProvider.overrideWith(
+            (ref, request) async => [rahulRecord],
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: const AdminDashboardScreen(staff: admin),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('shows every staff member with today status', (tester) async {
+    await pumpDashboard(tester);
+
+    expect(find.text('Rahul Kumar'), findsOneWidget);
+    expect(find.text('Main gate'), findsOneWidget);
+    expect(find.text('Priya Singh'), findsOneWidget);
+    expect(find.text('Amit Verma'), findsOneWidget);
+    expect(find.text('On duty'), findsOneWidget);
+    expect(find.text('Leave'), findsOneWidget);
+    expect(find.text('Not marked'), findsWidgets);
+    expect(find.textContaining('On duty 1'), findsOneWidget);
+    // Hidden staff stay out of the main list.
+    expect(find.text('Hidden User'), findsNothing);
+  });
+
+  testWidgets('search filters the staff list', (tester) async {
+    await pumpDashboard(tester);
+
+    await tester.enterText(find.byType(TextField), 'priya');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Priya Singh'), findsOneWidget);
+    expect(find.text('Rahul Kumar'), findsNothing);
+  });
+
+  testWidgets('staff detail shows location and hide action', (tester) async {
+    await pumpDashboard(tester);
+
+    await tester.tap(find.text('Rahul Kumar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Duty location'), findsOneWidget);
+    expect(find.text('Main gate'), findsWidgets);
+    expect(find.textContaining('On duty 1'), findsWidgets);
+    expect(find.text('Hide staff'), findsOneWidget);
+  });
+
+  // Keep references used by fixtures readable for future tests.
+  test('fixtures are distinct', () {
+    expect(rahul.uid, 'u1');
+    expect(priya.uid, 'u2');
+    expect(amit.uid, 'u3');
+  });
+}

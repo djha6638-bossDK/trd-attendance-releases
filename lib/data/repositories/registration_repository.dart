@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../core/app_constants.dart';
 import '../../core/firestore_paths.dart';
 import '../models/staff.dart';
 import 'auth_repository.dart';
@@ -77,6 +78,9 @@ class RegistrationRepository {
         name: displayName,
         restDay: restDay,
         designation: displayDesignation,
+        // Test admin access: allowlisted employee IDs get the admin role.
+        // Keep in sync with firestore.rules and AppConstants.adminEmpIds.
+        role: AppConstants.isAdminEmpId(displayEmpId) ? 'admin' : 'staff',
       );
     } catch (error) {
       await _deleteAuthUser(user);
@@ -100,6 +104,7 @@ class RegistrationRepository {
     required String name,
     required String restDay,
     required String designation,
+    required String role,
   }) {
     return _db.runTransaction((transaction) async {
       final empIdRef = _db.collection(FirestorePaths.employeeIds).doc(empId);
@@ -116,7 +121,7 @@ class RegistrationRepository {
         'name': name,
         'designation': designation.trim(),
         'phone': '',
-        'role': 'staff',
+        'role': role,
         'active': true,
         'mustChangePassword': false,
         'restDay': Staff.normalizeRestDay(restDay),

@@ -13,6 +13,7 @@ class Staff {
     required this.active,
     required this.mustChangePassword,
     this.restDay = 'not_fixed',
+    this.hiddenByAdmin = false,
   });
 
   /// Rest day is not fixed (rotating duty) — reminders apply every day.
@@ -71,6 +72,11 @@ class Staff {
   /// Weekly rest day key (`monday`…`sunday`) or [restDayNotFixed].
   final String restDay;
 
+  /// Hidden from the admin dashboard list by an admin (visibility only;
+  /// the account itself is untouched). Managed in the admin Hidden staff
+  /// screen.
+  final bool hiddenByAdmin;
+
   /// [DateTime.weekday] number (1 = Monday) of the weekly rest day, or null
   /// when the rest day is not fixed.
   int? get restWeekday {
@@ -95,7 +101,11 @@ class Staff {
 
   String get initials => AppDate.initials(name);
 
-  Staff copyWith({bool? mustChangePassword, String? restDay}) {
+  Staff copyWith({
+    bool? mustChangePassword,
+    String? restDay,
+    bool? hiddenByAdmin,
+  }) {
     return Staff(
       uid: uid,
       empId: empId,
@@ -106,6 +116,7 @@ class Staff {
       active: active,
       mustChangePassword: mustChangePassword ?? this.mustChangePassword,
       restDay: restDay != null ? normalizeRestDay(restDay) : this.restDay,
+      hiddenByAdmin: hiddenByAdmin ?? this.hiddenByAdmin,
     );
   }
 
@@ -121,6 +132,7 @@ class Staff {
       active: data['active'] == true,
       mustChangePassword: data['mustChangePassword'] == true,
       restDay: normalizeRestDay(data['restDay']?.toString()),
+      hiddenByAdmin: data['hiddenByAdmin'] == true,
     );
   }
 
@@ -141,6 +153,7 @@ class Staff {
       'active': active,
       'mustChangePassword': mustChangePassword,
       'restDay': restDay,
+      'hiddenByAdmin': hiddenByAdmin,
     };
   }
 }
