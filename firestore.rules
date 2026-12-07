@@ -20,16 +20,36 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // Days-from-civil (Howard Hinnant's algorithm) so attendance dates
+    // can be compared with the IST "today" derived from request.time.
+    function daysFromCivil(y, m, d) {
+      let yy = m <= 2 ? y - 1 : y;
+      let era = (yy >= 0 ? yy : yy - 399) / 400;
+      let yoe = yy - era * 400;
+      let mp = m > 2 ? m - 3 : m + 9;
+      let doy = (153 * mp + 2) / 5 + d - 1;
+      let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+      return era * 146097 + doe - 719468;
+    }
+
     // True when the admin attendance-filling deadline (appSettings/main)
-    // has not passed for the attendance date being written. Deadline is
-    // IST minutes after midnight; the +1 minute keeps the cutoff minute
-    // itself allowed. No settings document = no deadline.
+    // has not passed for the attendance date being written. Future dates
+    // (e.g. leave starting tomorrow) are always allowed; today's date is
+    // allowed until the cutoff minute (inclusive). No settings document
+    // or a disabled deadline = no restriction.
     function withinAttendanceDeadline() {
       let settingsPath = /databases/$(database)/documents/appSettings/main;
-      return !exists(settingsPath)
-        || get(settingsPath).data.cutoffEnabled != true
-        || request.time < timestamp(request.resource.data.date)
-            + duration.value(get(settingsPath).data.cutoffMinutes - 330 + 1, 'm');
+      let enabled = exists(settingsPath)
+        && get(settingsPath).data.cutoffEnabled == true;
+      let istNow = request.time + duration.value(330, 'm');
+      let parts = request.resource.data.date.split('-');
+      let attDays = daysFromCivil(int(parts[0]), int(parts[1]), int(parts[2]));
+      let istDays = daysFromCivil(istNow.year(), istNow.month(), istNow.day());
+      let istMinutes = istNow.hours() * 60 + istNow.minutes();
+      let cutoff = enabled ? get(settingsPath).data.cutoffMinutes : -1;
+      return !enabled
+        || attDays > istDays
+        || (attDays == istDays && istMinutes <= cutoff);
     }
 
     function validAdminAttendance() {
