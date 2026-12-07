@@ -2,7 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/repositories/app_settings_repository.dart';
 import '../data/repositories/attendance_repository.dart';
+import '../data/repositories/attendance_request_repository.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/registration_repository.dart';
 import '../data/repositories/staff_repository.dart';
@@ -37,10 +39,27 @@ final staffRepositoryProvider = Provider<StaffRepository>(
   ),
 );
 
+final appSettingsRepositoryProvider = Provider<AppSettingsRepository>(
+  (ref) => AppSettingsRepository(
+    ref.watch(firestoreProvider),
+    ref.watch(keyValueStoreProvider),
+  ),
+);
+
+final attendanceRequestRepositoryProvider =
+    Provider<AttendanceRequestRepository>(
+      (ref) => AttendanceRequestRepository(
+        ref.watch(firestoreProvider),
+        ref.watch(keyValueStoreProvider),
+      ),
+    );
+
 final attendanceRepositoryProvider = Provider<AttendanceRepository>(
   (ref) => AttendanceRepository(
     ref.watch(firestoreProvider),
     ref.watch(localCacheProvider),
+    settingsLoader: () =>
+        ref.read(appSettingsRepositoryProvider).getSettingsFreshOrCache(),
   ),
 );
 

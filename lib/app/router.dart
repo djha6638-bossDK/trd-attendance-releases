@@ -27,6 +27,7 @@ final GoRouter appRouter = GoRouter(
       path: '/attendance',
       builder: (context, state) => AttendanceSheetScreen(
         launchGate: state.uri.queryParameters['mode'] == 'launch',
+        requestMode: state.uri.queryParameters['mode'] == 'request',
       ),
     ),
     GoRoute(

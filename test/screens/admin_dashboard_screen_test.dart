@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:staff_attendance/app/theme.dart';
 import 'package:staff_attendance/core/date_utils.dart';
 import 'package:staff_attendance/data/models/attendance_record.dart';
@@ -236,8 +237,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Leave dates'), findsOneWidget);
+    final dayMonth = DateFormat('d MMM');
     expect(
-      find.text('${AppDate.shortDate(from)} to ${AppDate.shortDate(today)}'),
+      find.text(
+        '${dayMonth.format(from)} to ${dayMonth.format(today)} ${today.year}',
+      ),
       findsOneWidget,
     );
   });

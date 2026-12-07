@@ -19,6 +19,12 @@ class CacheKeys {
   /// (and other) key types untouched.
   static String staffList(String uid) => '$namespace.staffall.$uid';
 
+  /// Cached global app settings (admin attendance deadline).
+  static const String appSettings = '$namespace.settings.app';
+
+  /// Request ids a staff member has already seen (for the bell badge).
+  static String seenRequests(String uid) => '$namespace.reqseen.$uid';
+
   static String today(String uid, String dateKey) =>
       '$namespace.today.$uid.$dateKey';
 

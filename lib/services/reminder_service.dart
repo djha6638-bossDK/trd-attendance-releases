@@ -7,6 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../core/date_utils.dart';
 import '../data/cache/key_value_store.dart';
+import '../data/models/app_settings.dart';
 import '../data/models/attendance_record.dart';
 import '../data/models/staff.dart';
 
@@ -325,12 +326,14 @@ class ReminderService {
     required Staff staff,
     required ReminderSettings settings,
     required Map<String, AttendanceRecord> recordsByDate,
+    AppSettings? deadlineSettings,
   }) {
     final run = _scheduleQueue.then(
       (_) => _refreshScheduleNow(
         staff: staff,
         settings: settings,
         recordsByDate: recordsByDate,
+        deadlineSettings: deadlineSettings,
       ),
     );
     _scheduleQueue = run.then((_) {}, onError: (_) {});
@@ -341,6 +344,7 @@ class ReminderService {
     required Staff staff,
     required ReminderSettings settings,
     required Map<String, AttendanceRecord> recordsByDate,
+    AppSettings? deadlineSettings,
   }) async {
     if (!await _ensureInitialized()) {
       return;
@@ -367,6 +371,10 @@ class ReminderService {
       );
 
       final slots = settings.slots;
+      final deadline = deadlineSettings;
+      final cutoffMinutes = (deadline != null && deadline.cutoffEnabled)
+          ? deadline.cutoffMinutes
+          : null;
       for (var offset = 0; offset < scheduleDaysAhead; offset++) {
         final day = DateTime(today.year, today.month, today.day + offset);
         if (staff.isRestDay(day)) {
@@ -378,6 +386,11 @@ class ReminderService {
         for (var index = 0; index < slots.length; index++) {
           final slot = slots[index];
           if (!slot.enabled) {
+            continue;
+          }
+          // Reminders after the admin filling deadline are pointless.
+          if (cutoffMinutes != null &&
+              slot.hour * 60 + slot.minute > cutoffMinutes) {
             continue;
           }
           // Two slots set to the same time should only notify once.

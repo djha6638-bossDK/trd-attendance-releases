@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
 import '../../core/app_constants.dart';
@@ -9,7 +10,9 @@ import '../../data/models/attendance_record.dart';
 import '../../data/models/staff.dart';
 import '../../data/models/staff_today_status.dart';
 import '../../providers/admin_providers.dart';
+import '../../providers/attendance_providers.dart';
 import '../../providers/firebase_providers.dart';
+import '../../providers/settings_providers.dart';
 import '../../providers/update_providers.dart';
 import '../../widgets/app_info_dialog.dart';
 import '../../widgets/app_logo.dart';
@@ -17,6 +20,8 @@ import '../../widgets/confirm_dialog.dart';
 import '../../widgets/drawer_tile.dart';
 import '../../widgets/status_badge.dart';
 import '../../widgets/update_card.dart';
+import 'attendance_deadline_screen.dart';
+import 'attendance_requests_screen.dart';
 import 'hidden_staff_screen.dart';
 
 /// Admin home: today's attendance for every staff member at a glance.
@@ -41,6 +46,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     ref.invalidate(adminStaffListProvider(staff.uid));
     ref.invalidate(adminTodayAttendanceProvider(AppDate.todayKey()));
     ref.invalidate(updateCheckProvider);
+    ref.invalidate(appSettingsProvider);
     try {
       await ref
           .refresh(adminDashboardProvider(staff.uid).future)
@@ -64,6 +70,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
   Widget _buildAdminDrawer(BuildContext context, AdminDashboardData? data) {
     final hiddenCount = data?.hidden.length ?? 0;
+    final deadlineSettings = ref.watch(appSettingsProvider).asData?.value;
+    final deadlineSubtitle =
+        deadlineSettings != null && deadlineSettings.cutoffEnabled
+        ? 'Until ${deadlineSettings.cutoffLabel}'
+        : 'Off';
     return Drawer(
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.only(
@@ -134,7 +145,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                       'Admin • ${staff.empId}',
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.75),
-                        fontSize: 12.5,
+                        fontSize: 12,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -160,50 +171,76 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               ),
             ),
           ),
-          DrawerTile(
-            icon: Icons.visibility_off_outlined,
-            title: 'Hidden staff',
-            subtitle: hiddenCount == 0 ? 'None hidden' : '$hiddenCount hidden',
-            onTap: () {
-              Navigator.of(context).pop();
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (context.mounted) {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => HiddenStaffScreen(admin: staff),
-                    ),
-                  );
-                }
-              });
-            },
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                DrawerTile(
+                  icon: Icons.visibility_off_outlined,
+                  title: 'Hidden staff',
+                  subtitle: hiddenCount == 0
+                      ? 'None hidden'
+                      : '$hiddenCount hidden',
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (context.mounted) {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => HiddenStaffScreen(admin: staff),
+                          ),
+                        );
+                      }
+                    });
+                  },
+                ),
+                DrawerTile(
+                  icon: Icons.schedule_rounded,
+                  title: 'Attendance deadline',
+                  subtitle: deadlineSubtitle,
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (context.mounted) {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                AttendanceDeadlineScreen(admin: staff),
+                          ),
+                        );
+                      }
+                    });
+                  },
+                ),
+                DrawerTile(
+                  icon: Icons.info_outline_rounded,
+                  title: 'App info',
+                  subtitle: 'Version ${AppConstants.appVersion}',
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (context.mounted) {
+                        showAppInfoDialog(context);
+                      }
+                    });
+                  },
+                ),
+                DrawerTile(
+                  icon: Icons.system_update_outlined,
+                  title: 'Check for updates',
+                  subtitle: 'Current version ${AppConstants.appVersion}',
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (context.mounted) {
+                        checkForUpdatesNow(context, ref);
+                      }
+                    });
+                  },
+                ),
+              ],
+            ),
           ),
-          DrawerTile(
-            icon: Icons.info_outline_rounded,
-            title: 'App info',
-            subtitle: 'Version ${AppConstants.appVersion}',
-            onTap: () {
-              Navigator.of(context).pop();
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (context.mounted) {
-                  showAppInfoDialog(context);
-                }
-              });
-            },
-          ),
-          DrawerTile(
-            icon: Icons.system_update_outlined,
-            title: 'Check for updates',
-            subtitle: 'Current version ${AppConstants.appVersion}',
-            onTap: () {
-              Navigator.of(context).pop();
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (context.mounted) {
-                  checkForUpdatesNow(context, ref);
-                }
-              });
-            },
-          ),
-          const Expanded(child: SizedBox.shrink()),
           const Divider(height: 1, indent: 20, endIndent: 20),
           Padding(
             padding: EdgeInsets.fromLTRB(
@@ -217,7 +254,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 Text(
                   'Made by ${AppConstants.developerName}',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppTheme.ink.withValues(alpha: 0.72),
                   ),
@@ -255,6 +292,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
     // Same in-app update offer as the staff home — admins update too.
     final updateInfo = ref.watch(updateCheckProvider).asData?.value;
+    final pendingCount =
+        ref.watch(pendingAttendanceRequestsProvider).asData?.value.length ?? 0;
 
     final marked = visible.where((row) => row.isMarked).length;
     final onDuty = visible.where((row) => row.isOnDuty).length;
@@ -305,6 +344,25 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Attendance requests',
+            icon: Badge(
+              isLabelVisible: pendingCount > 0,
+              label: Text('$pendingCount'),
+              backgroundColor: AppTheme.danger,
+              child: Icon(
+                pendingCount > 0
+                    ? Icons.notifications_active_outlined
+                    : Icons.notifications_none_outlined,
+                color: pendingCount > 0 ? AppTheme.danger : AppTheme.teal,
+              ),
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AttendanceRequestsScreen(admin: staff),
+              ),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.info_outline_rounded),
             tooltip: 'App info',
@@ -378,7 +436,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 11),
                     child: Column(
                       children: [
                         Row(
@@ -392,7 +450,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                                     "Today's attendance",
                                     style: TextStyle(
                                       color: Colors.white,
-                                      fontSize: 17,
+                                      fontSize: 16,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
@@ -403,7 +461,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                                       color: Colors.white.withValues(
                                         alpha: 0.75,
                                       ),
-                                      fontSize: 12.5,
+                                      fontSize: 12,
                                     ),
                                   ),
                                 ],
@@ -416,7 +474,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                                   '$marked/${visible.length}',
                                   style: const TextStyle(
                                     color: Colors.white,
-                                    fontSize: 24,
+                                    fontSize: 20,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
@@ -432,14 +490,14 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 10),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(999),
                           child: LinearProgressIndicator(
                             value: visible.isEmpty
                                 ? 0
                                 : marked / visible.length,
-                            minHeight: 7,
+                            minHeight: 6,
                             backgroundColor: Colors.white.withValues(
                               alpha: 0.25,
                             ),
@@ -448,7 +506,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 10),
                         Row(
                           children: [
                             _SummaryStat(
@@ -471,12 +529,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 8),
                         Divider(
                           height: 1,
                           color: Colors.white.withValues(alpha: 0.18),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         Wrap(
                           alignment: WrapAlignment.center,
                           spacing: 16,
@@ -614,7 +672,7 @@ class _BreakdownItem extends StatelessWidget {
           label,
           style: TextStyle(
             color: Colors.white.withValues(alpha: 0.88),
-            fontSize: 12.5,
+            fontSize: 12,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -645,6 +703,7 @@ class _SummaryStat extends StatelessWidget {
             value,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
               color: valueColor ?? AppTheme.ink,
+              fontSize: 18,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -673,7 +732,7 @@ class _DutyPill extends StatelessWidget {
     final staff = row.staff;
     if (!staff.active) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
           color: AppTheme.background,
           borderRadius: BorderRadius.circular(999),
@@ -719,7 +778,7 @@ class _DutyPill extends StatelessWidget {
 
     return Container(
       constraints: const BoxConstraints(maxWidth: 170),
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(999),
@@ -728,7 +787,7 @@ class _DutyPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: foreground),
+          Icon(icon, size: 11, color: foreground),
           const SizedBox(width: 4),
           Flexible(
             child: Text(
@@ -737,8 +796,8 @@ class _DutyPill extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: foreground,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -770,11 +829,11 @@ class _AdminStaffTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(
             children: [
               CircleAvatar(
-                radius: 21,
+                radius: 20,
                 backgroundColor: staff.active ? avatarBg : AppTheme.background,
                 child: Text(
                   staff.initials,
@@ -792,19 +851,20 @@ class _AdminStaffTile extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Expanded(
+                        Flexible(
                           child: Text(
                             staff.name,
                             style: const TextStyle(
-                              fontSize: 15,
+                              fontSize: 14.5,
                               fontWeight: FontWeight.w600,
                               color: AppTheme.ink,
+                              height: 1.15,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         _DutyPill(row: row),
                       ],
                     ),
@@ -812,7 +872,7 @@ class _AdminStaffTile extends StatelessWidget {
                     Text(
                       staff.designation,
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         color: AppTheme.muted,
                       ),
                       maxLines: 1,
@@ -822,7 +882,7 @@ class _AdminStaffTile extends StatelessWidget {
                     Text(
                       'Emp no. ${staff.empId}',
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         color: AppTheme.muted,
                       ),
                       maxLines: 1,
@@ -918,9 +978,16 @@ class _StaffDetailSheet extends ConsumerWidget {
       )) {
         end = DateTime(end.year, end.month, end.day + 1);
       }
-      leaveRangeLabel = AppDate.isSameDay(start, end)
-          ? AppDate.shortDate(start)
-          : '${AppDate.shortDate(start)} to ${AppDate.shortDate(end)}';
+      if (AppDate.isSameDay(start, end)) {
+        leaveRangeLabel = AppDate.shortDate(start);
+      } else if (start.year == end.year) {
+        final dayMonth = DateFormat('d MMM');
+        leaveRangeLabel =
+            '${dayMonth.format(start)} to ${dayMonth.format(end)} ${end.year}';
+      } else {
+        leaveRangeLabel =
+            '${AppDate.shortDate(start)} to ${AppDate.shortDate(end)}';
+      }
     }
 
     return SafeArea(
@@ -1017,6 +1084,7 @@ class _StaffDetailSheet extends ConsumerWidget {
                   icon: Icons.date_range_outlined,
                   label: 'Leave dates',
                   value: leaveRangeLabel,
+                  fitToLine: true,
                 ),
               ],
               const SizedBox(height: 18),
@@ -1112,32 +1180,47 @@ class _DetailLine extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.fitToLine = false,
   });
 
   final IconData icon;
   final String label;
   final String value;
 
+  /// Shrinks the value to stay on one line instead of wrapping.
+  final bool fitToLine;
+
   @override
   Widget build(BuildContext context) {
+    final valueText = Text(
+      value,
+      textAlign: TextAlign.right,
+      maxLines: fitToLine ? 1 : null,
+      softWrap: !fitToLine,
+      style: const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: AppTheme.ink,
+      ),
+    );
     return Row(
       children: [
         Icon(icon, size: 19, color: AppTheme.muted),
         const SizedBox(width: 10),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 13.5, color: AppTheme.muted),
-        ),
-        const Spacer(),
-        Flexible(
+        Expanded(
+          flex: 4,
           child: Text(
-            value,
-            textAlign: TextAlign.right,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.ink,
-            ),
+            label,
+            style: const TextStyle(fontSize: 13.5, color: AppTheme.muted),
+          ),
+        ),
+        Expanded(
+          flex: 6,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: fitToLine
+                ? FittedBox(fit: BoxFit.scaleDown, child: valueText)
+                : valueText,
           ),
         ),
       ],

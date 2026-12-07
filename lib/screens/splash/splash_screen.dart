@@ -111,11 +111,27 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                 staff: staffValue,
                 status: AttendanceStatus.rest,
                 isNew: true,
+                bypassCutoff: true,
               );
           needsAttendance = false;
         } catch (error) {
           debugPrint('Could not auto-mark rest day: $error');
         }
+      }
+
+      // If today's filling deadline (set by admin, cached locally) has
+      // passed, land on home — it shows the closed state with the request
+      // option — instead of pushing the filling sheet. The rest-day
+      // auto-mark above still applies.
+      if (record == null && needsAttendance) {
+        try {
+          final settings = await ref
+              .read(appSettingsRepositoryProvider)
+              .readCachedSettings();
+          if (settings.isPastCutoff(AppDate.nowIst())) {
+            needsAttendance = false;
+          }
+        } catch (_) {}
       }
     } catch (error) {
       // If the check fails, still land on the attendance sheet: it shows its
@@ -134,6 +150,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
         service: ref.read(reminderServiceProvider),
         repository: ref.read(attendanceRepositoryProvider),
         staff: staffValue,
+        settingsRepository: ref.read(appSettingsRepositoryProvider),
       ),
     );
     context.go(needsAttendance ? '/attendance?mode=launch' : '/home');

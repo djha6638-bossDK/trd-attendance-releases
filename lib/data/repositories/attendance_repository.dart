@@ -8,14 +8,39 @@ import '../../core/firestore_paths.dart';
 import '../cache/cache_keys.dart';
 import '../cache/cache_policy.dart';
 import '../cache/local_cache.dart';
+import '../models/app_settings.dart';
 import '../models/attendance_record.dart';
 import '../models/staff.dart';
 
+/// Thrown when today's attendance would be saved after the admin-set
+/// filling deadline. The UI turns this into a prompt to send a request
+/// for admin approval instead.
+class AttendanceCutoffException implements Exception {
+  const AttendanceCutoffException();
+
+  @override
+  String toString() => 'Attendance filling time has ended for today.';
+}
+
 class AttendanceRepository {
-  AttendanceRepository(this._db, this._cache);
+  AttendanceRepository(this._db, this._cache, {this.settingsLoader});
 
   final FirebaseFirestore _db;
   final LocalCache _cache;
+  final Future<AppSettings> Function()? settingsLoader;
+
+  /// Throws [AttendanceCutoffException] when the admin deadline is on and
+  /// has passed. No-op without a settings loader (tests/other callers).
+  Future<void> _throwIfPastCutoff() async {
+    final loader = settingsLoader;
+    if (loader == null) {
+      return;
+    }
+    final settings = await loader();
+    if (settings.isPastCutoff(AppDate.nowIst())) {
+      throw const AttendanceCutoffException();
+    }
+  }
 
   /// Save is local-first. If Firestore has not acknowledged the write within
   /// this window, the entry is kept locally as pending and the UI can move on.
@@ -261,7 +286,11 @@ class AttendanceRepository {
     required bool isNew,
     String? station,
     String? remark,
-  }) {
+    bool bypassCutoff = false,
+  }) async {
+    if (!bypassCutoff) {
+      await _throwIfPastCutoff();
+    }
     return _saveForDate(
       staff: staff,
       day: AppDate.todayIst(),
@@ -283,6 +312,7 @@ class AttendanceRepository {
     required Staff staff,
     required DateTime from,
     required DateTime to,
+    bool bypassCutoff = false,
   }) async {
     final start = _dayOnly(from);
     final end = _dayOnly(to);
@@ -298,6 +328,13 @@ class AttendanceRepository {
       throw ArgumentError(
         'Leave can be applied for up to $maxLeaveDays days at a time.',
       );
+    }
+    if (!bypassCutoff) {
+      final today = AppDate.todayIst();
+      final touchesToday = !start.isAfter(today) && !end.isBefore(today);
+      if (touchesToday) {
+        await _throwIfPastCutoff();
+      }
     }
 
     for (var offset = 0; offset < days; offset++) {

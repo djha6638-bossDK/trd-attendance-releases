@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/models/attendance_record.dart';
+import '../data/models/attendance_request.dart';
 import 'firebase_providers.dart';
 
 /// Cache-first today's attendance. Cached data is emitted immediately; a
@@ -26,3 +27,35 @@ final monthAttendanceProvider = StreamProvider.autoDispose
           .watch(attendanceRepositoryProvider)
           .watchMonth(request.uid, request.month),
     );
+
+/// The signed-in staff member's own attendance requests, newest first.
+/// Powers the staff bell and the request history screen.
+final myAttendanceRequestsProvider = StreamProvider.autoDispose
+    .family<List<AttendanceRequest>, String>((ref, uid) {
+      return ref.watch(attendanceRequestRepositoryProvider).watchMine(uid);
+    });
+
+/// All pending attendance requests for the admin inbox, oldest first.
+final pendingAttendanceRequestsProvider =
+    StreamProvider.autoDispose<List<AttendanceRequest>>((ref) {
+      return ref.watch(attendanceRequestRepositoryProvider).watchPending();
+    });
+
+/// Rejected requests this staff member has not seen yet (drives the red
+/// bell on the staff home).
+final unseenRejectedRequestsProvider = FutureProvider.autoDispose
+    .family<int, String>((ref, uid) async {
+      final requests = await ref.watch(
+        myAttendanceRequestsProvider(uid).future,
+      );
+      final seen = await ref
+          .read(attendanceRequestRepositoryProvider)
+          .seenRequestIds(uid);
+      return requests
+          .where(
+            (request) =>
+                request.state == AttendanceRequestState.rejected &&
+                !seen.contains(request.id),
+          )
+          .length;
+    });

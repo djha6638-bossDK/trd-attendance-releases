@@ -52,6 +52,7 @@ class _ReminderSettingsScreenState
       service: ref.read(reminderServiceProvider),
       repository: ref.read(attendanceRepositoryProvider),
       staff: staff,
+      settingsRepository: ref.read(appSettingsRepositoryProvider),
     );
   }
 

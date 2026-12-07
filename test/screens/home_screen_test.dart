@@ -6,7 +6,9 @@ import 'package:staff_attendance/core/date_utils.dart';
 import 'package:staff_attendance/data/models/attendance_record.dart';
 import 'package:staff_attendance/data/models/staff.dart';
 import 'package:staff_attendance/providers/attendance_providers.dart';
+import 'package:staff_attendance/data/models/app_settings.dart';
 import 'package:staff_attendance/providers/auth_providers.dart';
+import 'package:staff_attendance/providers/settings_providers.dart';
 import 'package:staff_attendance/providers/update_providers.dart';
 import 'package:staff_attendance/screens/home/home_screen.dart';
 
@@ -40,7 +42,11 @@ void main() {
     );
   }
 
-  Future<void> pumpHome(WidgetTester tester, AttendanceRecord? today) async {
+  Future<void> pumpHome(
+    WidgetTester tester,
+    AttendanceRecord? today, {
+    AppSettings settings = AppSettings.defaults,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -52,6 +58,7 @@ void main() {
             (ref, request) => Stream.value(today == null ? const [] : [today]),
           ),
           updateCheckProvider.overrideWith((ref) async => null),
+          appSettingsProvider.overrideWith((ref) async => settings),
         ],
         child: MaterialApp(theme: AppTheme.light, home: const HomeScreen()),
       ),
@@ -96,5 +103,21 @@ void main() {
 
     expect(find.text('DHIRAJ KR. JHA'), findsWidgets);
     expect(find.text('djha6638@gmail.com'), findsOneWidget);
+  });
+
+  testWidgets('unmarked card offers request after the deadline', (
+    tester,
+  ) async {
+    final now = AppDate.nowIst();
+    final oneMinuteAgo = (now.hour * 60 + now.minute + 1439) % 1440;
+    await pumpHome(
+      tester,
+      null,
+      settings: AppSettings(cutoffEnabled: true, cutoffMinutes: oneMinuteAgo),
+    );
+
+    expect(find.text('Request for attendance'), findsOneWidget);
+    expect(find.text('Mark attendance'), findsNothing);
+    expect(find.textContaining('Filling time ended'), findsOneWidget);
   });
 }

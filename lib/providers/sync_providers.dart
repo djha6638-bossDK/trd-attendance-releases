@@ -83,6 +83,7 @@ class SyncController {
             staff: staff,
             status: AttendanceStatus.rest,
             isNew: true,
+            bypassCutoff: true,
           );
         }
       }

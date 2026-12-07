@@ -1,7 +1,7 @@
 name: staff_attendance
 description: "TRD staff attendance app - daily attendance for staff."
 publish_to: 'none'
-version: 0.4.7+14
+version: 0.5.0+15
 
 environment:
   sdk: ^3.12.2

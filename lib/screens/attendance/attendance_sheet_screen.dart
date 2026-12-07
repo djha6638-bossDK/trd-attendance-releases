@@ -13,15 +13,25 @@ import '../../providers/attendance_providers.dart';
 import '../../providers/auth_providers.dart';
 import '../../providers/firebase_providers.dart';
 import '../../providers/reminder_providers.dart';
+import '../../providers/settings_providers.dart';
 import '../../widgets/primary_button.dart';
 
 class AttendanceSheetScreen extends ConsumerWidget {
-  const AttendanceSheetScreen({super.key, this.launchGate = false});
+  const AttendanceSheetScreen({
+    super.key,
+    this.launchGate = false,
+    this.requestMode = false,
+  });
 
   /// When true the sheet was opened automatically at app launch. It hides the
   /// back button and offers "Skip for now" so the user can go to the home
   /// screen without saving (the sheet will appear again on the next launch).
   final bool launchGate;
+
+  /// When true this is the late-attendance request form (dim styling):
+  /// the same duty fields plus a required reason, submitted for admin
+  /// approval instead of saving attendance directly.
+  final bool requestMode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -80,6 +90,7 @@ class AttendanceSheetScreen extends ConsumerWidget {
       staff: staff,
       initialRecord: recordAsync.asData?.value,
       launchGate: launchGate,
+      requestMode: requestMode,
     );
   }
 }
@@ -168,11 +179,13 @@ class _AttendanceForm extends ConsumerStatefulWidget {
     required this.staff,
     required this.initialRecord,
     this.launchGate = false,
+    this.requestMode = false,
   });
 
   final Staff staff;
   final AttendanceRecord? initialRecord;
   final bool launchGate;
+  final bool requestMode;
 
   @override
   ConsumerState<_AttendanceForm> createState() => _AttendanceFormState();
@@ -181,6 +194,7 @@ class _AttendanceForm extends ConsumerStatefulWidget {
 class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _stationController;
+  late final TextEditingController _reasonController;
   late AttendanceStatus _status;
   late DateTime _leaveFrom;
   late DateTime _leaveTo;
@@ -189,6 +203,19 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
   String? _error;
 
   bool get _isUpdate => widget.initialRecord != null;
+
+  /// Whether the current form selection would create or change today's
+  /// attendance (always true except for a future-only leave range).
+  bool get _wouldTouchToday {
+    if (_isUpdate) {
+      return true;
+    }
+    if (_status == AttendanceStatus.leave) {
+      final today = AppDate.todayIst();
+      return !_leaveFrom.isAfter(today) && !_leaveTo.isBefore(today);
+    }
+    return true;
+  }
 
   @override
   void initState() {
@@ -201,6 +228,7 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
     _stationController = TextEditingController(
       text: widget.initialRecord?.station ?? '',
     );
+    _reasonController = TextEditingController();
     final today = AppDate.todayIst();
     _leaveFrom = today;
     _leaveTo = today;
@@ -209,6 +237,7 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
   @override
   void dispose() {
     _stationController.dispose();
+    _reasonController.dispose();
     super.dispose();
   }
 
@@ -276,6 +305,44 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
     });
   }
 
+  Future<void> _sendRequest(String reason) async {
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(attendanceRequestRepositoryProvider)
+          .createMine(
+            staff: widget.staff,
+            dateKey: AppDate.todayKey(),
+            status: _status,
+            station: _status == AttendanceStatus.onDuty
+                ? _stationController.text
+                : null,
+            leaveFrom: _status == AttendanceStatus.leave
+                ? AppDate.key(_leaveFrom)
+                : null,
+            leaveTo: _status == AttendanceStatus.leave
+                ? AppDate.key(_leaveTo)
+                : null,
+            reason: reason,
+          );
+      if (mounted) {
+        context.pop(true);
+      }
+    } catch (error) {
+      debugPrint('Attendance request failed: $error');
+      if (mounted) {
+        setState(
+          () => _error =
+              'Could not send the request. Please check your connection and try again.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
     setState(() => _error = null);
@@ -299,6 +366,28 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
         );
         return;
       }
+    }
+
+    if (widget.requestMode) {
+      final reason = _reasonController.text.trim();
+      if (reason.length < 3) {
+        setState(() => _error = 'Please write a reason for the request.');
+        return;
+      }
+      await _sendRequest(reason);
+      return;
+    }
+
+    final appSettings = ref.read(appSettingsProvider).asData?.value;
+    if (appSettings != null &&
+        appSettings.isPastCutoff(AppDate.nowIst()) &&
+        _wouldTouchToday) {
+      setState(
+        () => _error =
+            'Filling time has ended for today. '
+            'Please send a request instead.',
+      );
+      return;
     }
 
     setState(() => _saving = true);
@@ -336,6 +425,7 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
               service: ref.read(reminderServiceProvider),
               repository: repository,
               staff: widget.staff,
+              settingsRepository: ref.read(appSettingsRepositoryProvider),
             ),
           );
         }
@@ -361,7 +451,10 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
     } catch (error) {
       if (mounted) {
         setState(
-          () => _error = error is ArgumentError
+          () => _error = error is AttendanceCutoffException
+              ? 'Filling time has ended for today. '
+                    'Please send a request instead.'
+              : error is ArgumentError
               ? '${error.message ?? 'Please check the details and try again.'}'
               : 'Could not save attendance. Please check your connection and try again.',
         );
@@ -377,15 +470,73 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
   @override
   Widget build(BuildContext context) {
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final appSettings = ref.watch(appSettingsProvider).asData?.value;
+    final closedNow =
+        !widget.requestMode &&
+        appSettings != null &&
+        appSettings.isPastCutoff(AppDate.nowIst()) &&
+        _wouldTouchToday;
+
+    if (closedNow) {
+      return Scaffold(
+        appBar: AppBar(title: const Text("Today's attendance")),
+        body: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Icon(
+                  Icons.schedule_rounded,
+                  size: 48,
+                  color: AppTheme.muted,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Filling time ended',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Today\'s attendance could be filled only until '
+                  '${appSettings.cutoffLabel}. Send a request and the '
+                  'admin can approve it for you.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: AppTheme.muted),
+                ),
+                const SizedBox(height: 22),
+                FilledButton.icon(
+                  onPressed: () =>
+                      context.pushReplacement('/attendance?mode=request'),
+                  icon: const Icon(Icons.send_rounded, size: 19),
+                  label: const Text('Request for attendance'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
+      backgroundColor: widget.requestMode ? const Color(0xFFE7ECF2) : null,
       appBar: AppBar(
+        backgroundColor: widget.requestMode ? const Color(0xFFE7ECF2) : null,
         automaticallyImplyLeading: !widget.launchGate,
         titleSpacing: widget.launchGate ? 20 : 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text("Today's attendance"),
+            Text(
+              widget.requestMode
+                  ? 'Request for attendance'
+                  : "Today's attendance",
+            ),
             const SizedBox(height: 2),
             Text(
               AppDate.fullDate(AppDate.todayIst()),
@@ -405,6 +556,37 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
           child: ListView(
             padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + keyboardInset),
             children: [
+              if (widget.requestMode) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppTheme.line),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.info_outline_rounded,
+                        size: 18,
+                        color: AppTheme.muted,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Filling time has ended for today. Fill the '
+                          'details and send a request — attendance will '
+                          'be saved only after admin approval.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppTheme.muted, height: 1.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               Text(
                 'Duty status',
                 style: Theme.of(context).textTheme.titleMedium,
@@ -420,8 +602,12 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
                         title: 'On duty',
                         subtitle: 'I am working today',
                         icon: Icons.engineering_outlined,
-                        accent: AppTheme.success,
-                        background: AppTheme.successBackground,
+                        accent: widget.requestMode
+                            ? AppTheme.muted
+                            : AppTheme.success,
+                        background: widget.requestMode
+                            ? AppTheme.restBackground
+                            : AppTheme.successBackground,
                         onTap: _saving
                             ? null
                             : () => _selectStatus(AttendanceStatus.onDuty),
@@ -448,8 +634,12 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
                         title: 'Leave',
                         subtitle: 'Apply leave',
                         icon: Icons.event_note_outlined,
-                        accent: AppTheme.leave,
-                        background: AppTheme.leaveBackground,
+                        accent: widget.requestMode
+                            ? AppTheme.muted
+                            : AppTheme.leave,
+                        background: widget.requestMode
+                            ? AppTheme.restBackground
+                            : AppTheme.leaveBackground,
                         onTap: _saving
                             ? null
                             : () => _selectStatus(AttendanceStatus.leave),
@@ -552,12 +742,41 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
                 const SizedBox(height: 16),
                 _ErrorBanner(message: _error!),
               ],
+              if (widget.requestMode) ...[
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _reasonController,
+                  enabled: !_saving,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Reason',
+                    hintText: 'Why could you not mark attendance on time?',
+                    prefixIcon: Icon(Icons.edit_note_outlined),
+                  ),
+                  validator: (value) {
+                    if ((value ?? '').trim().length < 3) {
+                      return 'Please write a reason for the request';
+                    }
+                    return null;
+                  },
+                ),
+              ],
               const SizedBox(height: 18),
               PrimaryButton(
-                label: _isUpdate ? 'Update attendance' : 'Save attendance',
+                label: widget.requestMode
+                    ? 'Send request'
+                    : _isUpdate
+                    ? 'Update attendance'
+                    : 'Save attendance',
                 onPressed: _save,
                 loading: _saving,
-                icon: Icons.check_rounded,
+                icon: widget.requestMode
+                    ? Icons.send_rounded
+                    : Icons.check_rounded,
+                backgroundColor: widget.requestMode
+                    ? const Color(0xFF64748B)
+                    : null,
               ),
               if (widget.launchGate) ...[
                 const SizedBox(height: 10),

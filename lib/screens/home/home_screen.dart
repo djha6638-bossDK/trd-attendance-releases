@@ -12,6 +12,7 @@ import '../../providers/auth_providers.dart';
 import '../../providers/firebase_providers.dart';
 import '../../providers/reminder_providers.dart';
 import '../../providers/sync_providers.dart';
+import '../../providers/settings_providers.dart';
 import '../../providers/update_providers.dart';
 import '../../services/reminder_service.dart';
 import '../../widgets/app_logo.dart';
@@ -21,6 +22,7 @@ import '../../widgets/update_card.dart';
 import '../../widgets/app_info_dialog.dart';
 import '../../widgets/drawer_tile.dart';
 import '../admin/admin_dashboard_screen.dart';
+import '../attendance/attendance_request_history_screen.dart';
 import '../settings/reminder_settings_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -105,6 +107,20 @@ class _HomeBody extends ConsumerWidget {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Attendance saved.')));
+  }
+
+  Future<void> _openAttendanceRequest(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final sent = await context.push<bool>('/attendance?mode=request');
+    if (sent != true || !context.mounted) {
+      return;
+    }
+    ref.invalidate(unseenRejectedRequestsProvider(staff.uid));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Request sent to admin.')));
   }
 
   Widget _buildDrawer(BuildContext context, WidgetRef ref) {
@@ -378,6 +394,7 @@ class _HomeBody extends ConsumerWidget {
             staff: updatedStaff,
             status: AttendanceStatus.rest,
             isNew: true,
+            bypassCutoff: true,
           );
           final month = AppDate.monthStart(today);
           ref.invalidate(todayAttendanceProvider(staff.uid));
@@ -394,6 +411,7 @@ class _HomeBody extends ConsumerWidget {
       service: ref.read(reminderServiceProvider),
       repository: ref.read(attendanceRepositoryProvider),
       staff: updatedStaff,
+      settingsRepository: ref.read(appSettingsRepositoryProvider),
     );
     if (context.mounted) {
       messenger.showSnackBar(
@@ -409,6 +427,11 @@ class _HomeBody extends ConsumerWidget {
     AttendanceRecord? record,
   ) {
     final isToday = AppDate.isSameDay(date, AppDate.todayIst());
+    final deadlineSettings = ref.read(appSettingsProvider).asData?.value;
+    final cutoffLabel =
+        (deadlineSettings?.isPastCutoff(AppDate.nowIst()) ?? false)
+        ? deadlineSettings!.cutoffLabel
+        : null;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppTheme.white,
@@ -420,6 +443,11 @@ class _HomeBody extends ConsumerWidget {
         date: date,
         record: record,
         isToday: isToday,
+        cutoffLabel: cutoffLabel,
+        onRequest: () {
+          Navigator.of(sheetContext).pop();
+          _openAttendanceRequest(context, ref);
+        },
         onMark: () {
           Navigator.of(sheetContext).pop();
           _openAttendanceSheet(context, ref);
@@ -465,6 +493,15 @@ class _HomeBody extends ConsumerWidget {
     final hideTodayCard =
         todayRecord != null && todayRecord.status != AttendanceStatus.leave;
 
+    // Admin-set daily filling deadline (null while settings load or when
+    // the deadline is off). The bell turns red for unseen rejections.
+    final appSettings = ref.watch(appSettingsProvider).asData?.value;
+    final cutoffLabel = (appSettings?.isPastCutoff(AppDate.nowIst()) ?? false)
+        ? appSettings!.cutoffLabel
+        : null;
+    final unseenRejected =
+        ref.watch(unseenRejectedRequestsProvider(staff.uid)).asData?.value ?? 0;
+
     // Newer GitHub release, when there is one (null while checking, when
     // offline, and when the user dismissed this version).
     final updateInfo = ref.watch(updateCheckProvider).asData?.value;
@@ -481,6 +518,25 @@ class _HomeBody extends ConsumerWidget {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'My requests',
+            icon: Badge(
+              isLabelVisible: unseenRejected > 0,
+              label: Text('$unseenRejected'),
+              backgroundColor: AppTheme.danger,
+              child: Icon(
+                unseenRejected > 0
+                    ? Icons.notifications_active_outlined
+                    : Icons.notifications_none_outlined,
+                color: unseenRejected > 0 ? AppTheme.danger : AppTheme.teal,
+              ),
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AttendanceRequestHistoryScreen(staff: staff),
+              ),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.info_outline_rounded),
             tooltip: 'App info',
@@ -563,6 +619,9 @@ class _HomeBody extends ConsumerWidget {
                 const SizedBox(height: 14),
                 _TodayCard(
                   attendance: todayAsync,
+                  cutoffLabel: cutoffLabel,
+                  onRequestAttendance: () =>
+                      _openAttendanceRequest(context, ref),
                   onMark: () => _openAttendanceSheet(context, ref),
                   onRetry: () =>
                       ref.invalidate(todayAttendanceProvider(staff.uid)),
@@ -668,11 +727,18 @@ class _TodayCard extends StatelessWidget {
     required this.attendance,
     required this.onMark,
     required this.onRetry,
+    this.cutoffLabel,
+    this.onRequestAttendance,
   });
 
   final AsyncValue<AttendanceRecord?> attendance;
   final VoidCallback onMark;
   final VoidCallback onRetry;
+
+  /// Non-null when today's filling deadline has passed: the card then
+  /// offers a request instead of marking.
+  final String? cutoffLabel;
+  final VoidCallback? onRequestAttendance;
 
   @override
   Widget build(BuildContext context) {
@@ -776,8 +842,11 @@ class _TodayCard extends StatelessWidget {
             const SizedBox(height: 12),
             if (record == null)
               Text(
-                'Mark today as on duty, rest or leave. If you are on '
-                'duty, enter the place where you are working.',
+                cutoffLabel != null
+                    ? 'Filling time ended at $cutoffLabel today. Send a '
+                          'request to the admin to mark your attendance.'
+                    : 'Mark today as on duty, rest or leave. If you are on '
+                          'duty, enter the place where you are working.',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: AppTheme.muted,
                   height: 1.55,
@@ -802,15 +871,23 @@ class _TodayCard extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: onMark,
+                onPressed: record == null && cutoffLabel != null
+                    ? onRequestAttendance
+                    : onMark,
                 icon: Icon(
-                  record == null
+                  record == null && cutoffLabel != null
+                      ? Icons.send_rounded
+                      : record == null
                       ? Icons.fact_check_outlined
                       : Icons.edit_outlined,
                   size: 20,
                 ),
                 label: Text(
-                  record == null ? 'Mark attendance' : 'Update today\'s entry',
+                  record == null && cutoffLabel != null
+                      ? 'Request for attendance'
+                      : record == null
+                      ? 'Mark attendance'
+                      : 'Update today\'s entry',
                 ),
               ),
             ),
@@ -944,12 +1021,18 @@ class _DayDetailSheet extends StatelessWidget {
     required this.record,
     required this.isToday,
     required this.onMark,
+    this.cutoffLabel,
+    this.onRequest,
   });
 
   final DateTime date;
   final AttendanceRecord? record;
   final bool isToday;
   final VoidCallback onMark;
+
+  /// Non-null when today's filling deadline has passed.
+  final String? cutoffLabel;
+  final VoidCallback? onRequest;
 
   @override
   Widget build(BuildContext context) {
@@ -1007,7 +1090,22 @@ class _DayDetailSheet extends StatelessWidget {
                   height: 1.55,
                 ),
               ),
-              if (isToday) ...[
+              if (isToday && cutoffLabel != null) ...[
+                const SizedBox(height: 14),
+                Text(
+                  'Filling time ended at $cutoffLabel today. Send a '
+                  'request to the admin to mark your attendance.',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: onRequest,
+                  icon: const Icon(Icons.send_rounded, size: 20),
+                  label: const Text('Request for attendance'),
+                ),
+              ] else if (isToday) ...[
                 const SizedBox(height: 22),
                 FilledButton.icon(
                   onPressed: onMark,
@@ -1035,7 +1133,16 @@ class _DayDetailSheet extends StatelessWidget {
                   label: 'Last updated',
                   value: AppDate.instantTimeLabel(record!.updatedAt!),
                 ),
-              if (isToday) ...[
+              if (isToday && cutoffLabel != null) ...[
+                const SizedBox(height: 14),
+                Text(
+                  'Filling time ended at $cutoffLabel today. This entry '
+                  'can no longer be changed.',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
+                ),
+              ] else if (isToday) ...[
                 const SizedBox(height: 18),
                 OutlinedButton.icon(
                   onPressed: onMark,
