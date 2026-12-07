@@ -197,26 +197,25 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     children: [
                       const Align(
                         alignment: Alignment.centerLeft,
-                        child: AppLogo(size: 58),
+                        child: AppLogo(size: 48),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 12),
                       Text(
                         'Create your account',
-                        style: Theme.of(
-                          context,
-                        ).textTheme.displaySmall?.copyWith(color: AppTheme.ink),
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(color: AppTheme.ink),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         'New staff can set up a sign-in with their employee ID.',
                         style: Theme.of(
                           context,
-                        ).textTheme.bodyLarge?.copyWith(color: AppTheme.muted),
+                        ).textTheme.bodyMedium?.copyWith(color: AppTheme.muted),
                       ),
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 18),
                       Card(
                         child: Padding(
-                          padding: const EdgeInsets.all(22),
+                          padding: const EdgeInsets.all(18),
                           child: Form(
                             key: _formKey,
                             child: Column(
@@ -226,7 +225,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                   'Staff registration',
                                   style: Theme.of(context).textTheme.titleLarge,
                                 ),
-                                const SizedBox(height: 20),
+                                const SizedBox(height: 14),
                                 TextFormField(
                                   controller: _empIdController,
                                   enabled: !_loading,
@@ -249,7 +248,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                   onFieldSubmitted: (_) =>
                                       _nameFocus.requestFocus(),
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 12),
                                 TextFormField(
                                   controller: _nameController,
                                   focusNode: _nameFocus,
@@ -268,7 +267,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                   onFieldSubmitted: (_) =>
                                       _designationFocus.requestFocus(),
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 12),
                                 TextFormField(
                                   controller: _designationController,
                                   focusNode: _designationFocus,
@@ -286,7 +285,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                   onFieldSubmitted: (_) =>
                                       _passwordFocus.requestFocus(),
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 12),
                                 _PasswordField(
                                   controller: _passwordController,
                                   focusNode: _passwordFocus,
@@ -301,7 +300,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                   onSubmitted: (_) =>
                                       _confirmFocus.requestFocus(),
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 12),
                                 _PasswordField(
                                   controller: _confirmController,
                                   focusNode: _confirmFocus,
@@ -316,7 +315,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                   onSubmitted: (_) => _submit(),
                                   textInputAction: TextInputAction.done,
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 12),
                                 DropdownButtonFormField<String>(
                                   initialValue: _restDay,
                                   decoration: const InputDecoration(
@@ -343,7 +342,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                           }
                                         },
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 12),
                                 Container(
                                   padding: const EdgeInsets.all(14),
                                   decoration: BoxDecoration(
@@ -376,10 +375,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                   ),
                                 ),
                                 if (_error != null) ...[
-                                  const SizedBox(height: 16),
+                                  const SizedBox(height: 12),
                                   FormErrorBanner(message: _error!),
                                 ],
-                                const SizedBox(height: 22),
+                                const SizedBox(height: 16),
                                 PrimaryButton(
                                   label: 'Create account',
                                   onPressed: _submit,

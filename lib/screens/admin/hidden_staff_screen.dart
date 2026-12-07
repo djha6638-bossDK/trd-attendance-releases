@@ -5,6 +5,7 @@ import '../../app/theme.dart';
 import '../../data/models/staff.dart';
 import '../../providers/admin_providers.dart';
 import '../../providers/firebase_providers.dart';
+import '../../widgets/confirm_dialog.dart';
 
 /// Staff the admin hid from the dashboard, with unhide actions. Opened from
 /// the admin drawer.
@@ -15,6 +16,16 @@ class HiddenStaffScreen extends ConsumerWidget {
 
   Future<void> _unhide(BuildContext context, WidgetRef ref, Staff staff) async {
     final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Unhide staff member?',
+      message:
+          '${staff.name} will become visible on the admin dashboard again.',
+      confirmLabel: 'Unhide',
+    );
+    if (!confirmed) {
+      return;
+    }
     try {
       await ref
           .read(staffRepositoryProvider)
@@ -112,20 +123,20 @@ class HiddenStaffScreen extends ConsumerWidget {
                 ),
               )
             : ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
                 children: [
                   for (final staff in hidden) ...[
                     Card(
                       margin: EdgeInsets.zero,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
+                          horizontal: 12,
+                          vertical: 10,
                         ),
                         child: Row(
                           children: [
                             CircleAvatar(
-                              radius: 23,
+                              radius: 21,
                               backgroundColor: AppTheme.background,
                               child: Text(
                                 staff.initials,

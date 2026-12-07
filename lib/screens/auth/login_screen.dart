@@ -93,26 +93,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   children: [
                     const Align(
                       alignment: Alignment.centerLeft,
-                      child: AppLogo(size: 58),
+                      child: AppLogo(size: 48),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 12),
                     Text(
                       'Welcome back',
                       style: Theme.of(
                         context,
-                      ).textTheme.displaySmall?.copyWith(color: AppTheme.ink),
+                      ).textTheme.headlineSmall?.copyWith(color: AppTheme.ink),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       'Sign in with your employee ID to continue.',
                       style: Theme.of(
                         context,
-                      ).textTheme.bodyLarge?.copyWith(color: AppTheme.muted),
+                      ).textTheme.bodyMedium?.copyWith(color: AppTheme.muted),
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 18),
                     Card(
                       child: Padding(
-                        padding: const EdgeInsets.all(22),
+                        padding: const EdgeInsets.all(18),
                         child: Form(
                           key: _formKey,
                           child: Column(
@@ -122,7 +122,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 'Staff sign in',
                                 style: Theme.of(context).textTheme.titleLarge,
                               ),
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 14),
                               TextFormField(
                                 controller: _empIdController,
                                 focusNode: _empIdFocus,
@@ -150,7 +150,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 onFieldSubmitted: (_) =>
                                     _passwordFocus.requestFocus(),
                               ),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 12),
                               TextFormField(
                                 controller: _passwordController,
                                 focusNode: _passwordFocus,
@@ -186,10 +186,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 onFieldSubmitted: (_) => _submit(),
                               ),
                               if (_error != null) ...[
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 12),
                                 FormErrorBanner(message: _error!),
                               ],
-                              const SizedBox(height: 22),
+                              const SizedBox(height: 16),
                               PrimaryButton(
                                 label: 'Sign in',
                                 onPressed: _submit,
@@ -212,7 +212,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 16),
                     const _HelpNote(),
                   ],
                 ),

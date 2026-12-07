@@ -15,7 +15,7 @@ Future<void> showAppInfoDialog(BuildContext context) async {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const AppLogo(size: 72),
+          const AppLogo(size: 60),
           const SizedBox(height: 14),
           Text(
             AppConstants.appName,

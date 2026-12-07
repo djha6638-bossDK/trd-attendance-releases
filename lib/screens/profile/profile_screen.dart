@@ -88,14 +88,14 @@ class ProfileScreen extends ConsumerWidget {
                     : const CircularProgressIndicator(),
               )
             : ListView(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                 children: [
                   Center(
                     child: Column(
                       children: [
                         Container(
-                          width: 92,
-                          height: 92,
+                          width: 72,
+                          height: 72,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
@@ -103,18 +103,18 @@ class ProfileScreen extends ConsumerWidget {
                               end: Alignment.bottomRight,
                               colors: [AppTheme.navy, AppTheme.teal],
                             ),
-                            borderRadius: BorderRadius.circular(30),
+                            borderRadius: BorderRadius.circular(24),
                           ),
                           child: Text(
                             staff.initials,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 30,
+                              fontSize: 24,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
                         Text(
                           staff.name,
                           textAlign: TextAlign.center,
@@ -130,12 +130,12 @@ class ProfileScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 14),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 6,
+                        horizontal: 16,
+                        vertical: 3,
                       ),
                       child: Column(
                         children: [
@@ -168,12 +168,12 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 14),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 6,
+                        horizontal: 16,
+                        vertical: 3,
                       ),
                       child: Column(
                         children: [
@@ -198,14 +198,14 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 20),
                   PrimaryButton(
                     label: 'Sign out',
                     icon: Icons.logout_rounded,
                     onPressed: () => _confirmSignOut(context, ref),
                     backgroundColor: AppTheme.danger,
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 12),
                   Text(
                     'For account changes, contact your office in-charge.',
                     textAlign: TextAlign.center,
@@ -234,7 +234,7 @@ class _ProfileRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 15),
+      padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(
         children: [
           Icon(icon, size: 20, color: AppTheme.muted),

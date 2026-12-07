@@ -71,6 +71,15 @@ void main() {
     });
   });
 
+  test('clearDismissal removes a previous dismissal', () async {
+    final service = UpdateService(InMemoryKeyValueStore());
+
+    await service.dismiss('0.5.0');
+    expect(await service.isDismissed('0.5.0'), isTrue);
+    await service.clearDismissal('0.5.0');
+    expect(await service.isDismissed('0.5.0'), isFalse);
+  });
+
   test('dismissed versions are remembered per version', () async {
     final service = UpdateService(InMemoryKeyValueStore());
 

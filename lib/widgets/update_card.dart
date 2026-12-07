@@ -116,7 +116,7 @@ class _UpdateCardState extends ConsumerState<UpdateCard> {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -124,8 +124,8 @@ class _UpdateCardState extends ConsumerState<UpdateCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
                     color: AppTheme.navy,
                     borderRadius: BorderRadius.circular(12),
@@ -179,7 +179,7 @@ class _UpdateCardState extends ConsumerState<UpdateCard> {
               ),
             ],
             if (_downloading) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               LinearProgressIndicator(value: _progress),
               const SizedBox(height: 8),
               Row(
@@ -201,7 +201,7 @@ class _UpdateCardState extends ConsumerState<UpdateCard> {
                 ],
               ),
             ] else ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(

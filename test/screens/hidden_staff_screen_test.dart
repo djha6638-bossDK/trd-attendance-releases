@@ -53,4 +53,35 @@ void main() {
     expect(find.textContaining('KIR099'), findsOneWidget);
     expect(find.text('Unhide'), findsOneWidget);
   });
+
+  testWidgets('unhide asks for confirmation first', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          adminDashboardProvider.overrideWith(
+            (ref, uid) async =>
+                const AdminDashboardData(visible: [], hidden: [hiddenUser]),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: const HiddenStaffScreen(admin: admin),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Unhide'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Unhide staff member?'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // Cancelled: dialog gone, staff still listed.
+    expect(find.text('Unhide staff member?'), findsNothing);
+    expect(find.text('Hidden User'), findsOneWidget);
+  });
 }

@@ -403,7 +403,7 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: EdgeInsets.fromLTRB(20, 12, 20, 28 + keyboardInset),
+            padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + keyboardInset),
             children: [
               Text(
                 'Duty status',
@@ -465,7 +465,7 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
                 child: switch (_status) {
                   AttendanceStatus.onDuty => Padding(
                     key: const ValueKey('station-field'),
-                    padding: const EdgeInsets.only(top: 20),
+                    padding: const EdgeInsets.only(top: 16),
                     child: TextFormField(
                       controller: _stationController,
                       enabled: !_saving,
@@ -501,7 +501,7 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
                   ),
                   AttendanceStatus.leave => Padding(
                     key: const ValueKey('leave-fields'),
-                    padding: const EdgeInsets.only(top: 20),
+                    padding: const EdgeInsets.only(top: 16),
                     child: _LeaveRangeFields(
                       from: _leaveFrom,
                       to: _leaveTo,
@@ -516,9 +516,9 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
                   ),
                 },
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               Container(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: AppTheme.white,
                   borderRadius: BorderRadius.circular(14),
@@ -552,7 +552,7 @@ class _AttendanceFormState extends ConsumerState<_AttendanceForm> {
                 const SizedBox(height: 16),
                 _ErrorBanner(message: _error!),
               ],
-              const SizedBox(height: 24),
+              const SizedBox(height: 18),
               PrimaryButton(
                 label: _isUpdate ? 'Update attendance' : 'Save attendance',
                 onPressed: _save,
@@ -701,7 +701,7 @@ class _DutyOption extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: selected ? background : AppTheme.white,
             borderRadius: BorderRadius.circular(18),
@@ -716,8 +716,8 @@ class _DutyOption extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
+                    width: 34,
+                    height: 34,
                     decoration: BoxDecoration(
                       color: selected ? AppTheme.white : AppTheme.background,
                       borderRadius: BorderRadius.circular(12),

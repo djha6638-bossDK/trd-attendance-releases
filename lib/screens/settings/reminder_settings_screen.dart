@@ -112,11 +112,11 @@ class _ReminderSettingsScreenState
       body: SafeArea(
         top: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
           children: [
             Card(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
                 child: Column(
                   children: [
                     _ReminderRow(
@@ -154,7 +154,7 @@ class _ReminderSettingsScreenState
               const SizedBox(height: 16),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(12),
                   child: Row(
                     children: [
                       const Icon(
@@ -183,7 +183,7 @@ class _ReminderSettingsScreenState
               const SizedBox(height: 16),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(12),
                   child: Row(
                     children: [
                       const Icon(
@@ -240,7 +240,7 @@ class _ReminderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
           const Icon(

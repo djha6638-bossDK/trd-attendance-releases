@@ -254,6 +254,19 @@ class _HomeBody extends ConsumerWidget {
               });
             },
           ),
+          DrawerTile(
+            icon: Icons.system_update_outlined,
+            title: 'Check for updates',
+            subtitle: 'Current version ${AppConstants.appVersion}',
+            onTap: () {
+              Navigator.of(context).pop();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (context.mounted) {
+                  checkForUpdatesNow(context, ref);
+                }
+              });
+            },
+          ),
           const Expanded(child: SizedBox.shrink()),
           const Divider(height: 1, indent: 20, endIndent: 20),
           Padding(
@@ -511,7 +524,7 @@ class _HomeBody extends ConsumerWidget {
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
             children: [
               if (updateInfo != null) ...[
                 UpdateCard(info: updateInfo),
@@ -526,9 +539,9 @@ class _HomeBody extends ConsumerWidget {
               const SizedBox(height: 2),
               Text(
                 staff.firstName,
-                style: Theme.of(context).textTheme.displaySmall,
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   const Icon(
@@ -547,14 +560,14 @@ class _HomeBody extends ConsumerWidget {
                 ],
               ),
               if (!hideTodayCard) ...[
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
                 _TodayCard(
                   attendance: todayAsync,
                   onMark: () => _openAttendanceSheet(context, ref),
                   onRetry: () =>
                       ref.invalidate(todayAttendanceProvider(staff.uid)),
                 ),
-                const SizedBox(height: 26),
+                const SizedBox(height: 18),
               ],
               Row(
                 children: [
@@ -575,7 +588,7 @@ class _HomeBody extends ConsumerWidget {
               const SizedBox(height: 12),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
                   child: Column(
                     children: [
                       if (monthAsync.isLoading && !monthAsync.hasValue)
@@ -675,7 +688,7 @@ class _TodayCard extends StatelessWidget {
     if (attendance.hasError && !attendance.hasValue) {
       return Card(
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           child: Column(
             children: [
               const Icon(
@@ -719,7 +732,7 @@ class _TodayCard extends StatelessWidget {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -727,8 +740,8 @@ class _TodayCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 42,
+                  height: 42,
                   decoration: BoxDecoration(
                     color: background,
                     borderRadius: BorderRadius.circular(14),
@@ -760,7 +773,7 @@ class _TodayCard extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             if (record == null)
               Text(
                 'Mark today as on duty, rest or leave. If you are on '
@@ -785,7 +798,7 @@ class _TodayCard extends StatelessWidget {
                     : AppDate.instantTimeLabel(record.markedAt!),
               ),
             ],
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(

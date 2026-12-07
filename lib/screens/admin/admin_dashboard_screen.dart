@@ -13,6 +13,7 @@ import '../../providers/firebase_providers.dart';
 import '../../providers/update_providers.dart';
 import '../../widgets/app_info_dialog.dart';
 import '../../widgets/app_logo.dart';
+import '../../widgets/confirm_dialog.dart';
 import '../../widgets/drawer_tile.dart';
 import '../../widgets/status_badge.dart';
 import '../../widgets/update_card.dart';
@@ -189,6 +190,19 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               });
             },
           ),
+          DrawerTile(
+            icon: Icons.system_update_outlined,
+            title: 'Check for updates',
+            subtitle: 'Current version ${AppConstants.appVersion}',
+            onTap: () {
+              Navigator.of(context).pop();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (context.mounted) {
+                  checkForUpdatesNow(context, ref);
+                }
+              });
+            },
+          ),
           const Expanded(child: SizedBox.shrink()),
           const Divider(height: 1, indent: 20, endIndent: 20),
           Padding(
@@ -290,27 +304,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           onRefresh: _refresh,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
             children: [
               if (updateInfo != null) ...[
                 UpdateCard(info: updateInfo),
                 const SizedBox(height: 16),
               ],
-              Row(
-                children: [
-                  const Icon(
-                    Icons.calendar_today_rounded,
-                    size: 16,
-                    color: AppTheme.muted,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    AppDate.fullDate(AppDate.todayIst()),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 2),
               if (dashboardAsync.isLoading && data == null) ...[
                 const SizedBox(height: 140),
                 const Center(child: CircularProgressIndicator()),
@@ -335,42 +335,177 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   child: const Text('Try again'),
                 ),
               ] else ...[
-                Card(
+                Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [AppTheme.navy, AppTheme.teal],
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
                     child: Column(
                       children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    "Today's attendance",
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    AppDate.fullDate(AppDate.todayIst()),
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.75,
+                                      ),
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  '$marked/${visible.length}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'marked',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.75),
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: LinearProgressIndicator(
+                            value: visible.isEmpty
+                                ? 0
+                                : marked / visible.length,
+                            minHeight: 7,
+                            backgroundColor: Colors.white.withValues(
+                              alpha: 0.25,
+                            ),
+                            valueColor: const AlwaysStoppedAnimation(
+                              Colors.white,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
                         Row(
                           children: [
                             _SummaryStat(
                               value: '${visible.length}',
                               label: 'Total staff',
+                              valueColor: Colors.white,
+                              labelColor: Colors.white.withValues(alpha: 0.75),
                             ),
                             _SummaryStat(
                               value: '$marked',
                               label: 'Marked',
-                              valueColor: AppTheme.success,
+                              valueColor: Colors.white,
+                              labelColor: Colors.white.withValues(alpha: 0.75),
                             ),
                             _SummaryStat(
                               value: '${visible.length - marked}',
                               label: 'Not marked',
-                              valueColor: AppTheme.warning,
+                              valueColor: const Color(0xFFFFC978),
+                              labelColor: Colors.white.withValues(alpha: 0.75),
                             ),
                           ],
                         ),
                         const SizedBox(height: 12),
-                        const Divider(height: 1),
+                        Divider(
+                          height: 1,
+                          color: Colors.white.withValues(alpha: 0.18),
+                        ),
                         const SizedBox(height: 10),
-                        Text(
-                          'On duty $onDuty • Rest $rest • Leave $leave',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppTheme.muted),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 16,
+                          runSpacing: 6,
+                          children: [
+                            _BreakdownItem(
+                              color: const Color(0xFF4ADE80),
+                              label: 'On duty $onDuty',
+                            ),
+                            _BreakdownItem(
+                              color: const Color(0xFFCBD5E1),
+                              label: 'Rest $rest',
+                            ),
+                            _BreakdownItem(
+                              color: const Color(0xFFC4B5FD),
+                              label: 'Leave $leave',
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                if (visible.isNotEmpty && marked == visible.length) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.successBackground,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: AppTheme.success.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle_rounded,
+                          color: AppTheme.success,
+                          size: 19,
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'All staff marked today',
+                            style: TextStyle(
+                              color: AppTheme.success,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
                 TextField(
                   onChanged: (value) => setState(() => _query = value),
                   decoration: const InputDecoration(
@@ -378,7 +513,23 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                     prefixIcon: Icon(Icons.search_rounded),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Text(
+                      'Staff list',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${filtered.length} shown',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
                 if (filtered.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 48),
@@ -410,16 +561,48 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   }
 }
 
+class _BreakdownItem extends StatelessWidget {
+  const _BreakdownItem({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.88),
+            fontSize: 12.5,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _SummaryStat extends StatelessWidget {
   const _SummaryStat({
     required this.value,
     required this.label,
     this.valueColor,
+    this.labelColor,
   });
 
   final String value;
   final String label;
   final Color? valueColor;
+  final Color? labelColor;
 
   @override
   Widget build(BuildContext context) {
@@ -436,9 +619,9 @@ class _SummaryStat extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             label,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: labelColor ?? AppTheme.muted,
+            ),
           ),
         ],
       ),
@@ -466,14 +649,14 @@ class _AdminStaffTile extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
               CircleAvatar(
-                radius: 23,
+                radius: 21,
                 backgroundColor: staff.active ? avatarBg : AppTheme.background,
                 child: Text(
                   staff.initials,
@@ -559,6 +742,12 @@ class _AdminStaffTile extends StatelessWidget {
                 )
               else
                 StatusBadge(status: row.today?.status),
+              const SizedBox(width: 2),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: AppTheme.muted,
+              ),
             ],
           ),
         ),
@@ -711,6 +900,20 @@ class _StaffDetailSheet extends ConsumerWidget {
                 onPressed: () async {
                   final messenger = ScaffoldMessenger.of(context);
                   final navigator = Navigator.of(context);
+                  final confirmed = await showConfirmDialog(
+                    context,
+                    title: 'Hide staff member?',
+                    message:
+                        '${staff.name} will be hidden from the admin '
+                        'dashboard list. Their account and attendance '
+                        'stay unaffected. You can unhide them anytime '
+                        'from Hidden staff in the drawer.',
+                    confirmLabel: 'Hide',
+                    destructive: true,
+                  );
+                  if (!confirmed) {
+                    return;
+                  }
                   try {
                     await ref
                         .read(staffRepositoryProvider)

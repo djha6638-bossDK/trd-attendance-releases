@@ -65,6 +65,7 @@ class MonthCalendar extends StatelessWidget {
             crossAxisCount: 7,
             mainAxisSpacing: 4,
             crossAxisSpacing: 4,
+            childAspectRatio: 1.12,
           ),
           itemBuilder: (context, index) {
             final dayNumber = index - leading + 1;

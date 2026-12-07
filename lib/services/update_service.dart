@@ -136,9 +136,21 @@ class UpdateService {
     }
   }
 
-  /// Returns release info only when a newer APK release exists and the user
-  /// has not dismissed that version. Any problem means "no update".
-  Future<UpdateReleaseInfo?> checkForUpdate(String currentVersion) async {
+  /// Removes a previous dismissal (used by the manual "Check for updates"
+  /// action so the card can show again on demand).
+  Future<void> clearDismissal(String version) async {
+    try {
+      await _store.remove(_dismissedKey(version));
+    } catch (_) {
+      // Non-fatal: the manual check still reports the latest version.
+    }
+  }
+
+  /// Fetches the latest published release info as-is (any version), or null
+  /// when GitHub cannot be reached or the payload has no APK asset. Used by
+  /// the manual "Check for updates" action, which needs to distinguish
+  /// "already latest" from "check failed".
+  Future<UpdateReleaseInfo?> fetchLatestRelease() async {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10);
     try {
@@ -166,23 +178,29 @@ class UpdateService {
       if (decoded is! Map<String, dynamic>) {
         return null;
       }
-      final info = UpdateReleaseInfo.fromGithubJson(decoded);
-      if (info == null) {
-        return null;
-      }
-      if (!UpdateReleaseInfo.isNewerThan(info.version, currentVersion)) {
-        return null;
-      }
-      if (await isDismissed(info.version)) {
-        return null;
-      }
-      return info;
+      return UpdateReleaseInfo.fromGithubJson(decoded);
     } catch (error) {
       debugPrint('Update check failed: $error');
       return null;
     } finally {
       client.close(force: true);
     }
+  }
+
+  /// Returns release info only when a newer APK release exists and the user
+  /// has not dismissed that version. Any problem means "no update".
+  Future<UpdateReleaseInfo?> checkForUpdate(String currentVersion) async {
+    final info = await fetchLatestRelease();
+    if (info == null) {
+      return null;
+    }
+    if (!UpdateReleaseInfo.isNewerThan(info.version, currentVersion)) {
+      return null;
+    }
+    if (await isDismissed(info.version)) {
+      return null;
+    }
+    return info;
   }
 
   /// Downloads the APK into the app's external files directory (no storage

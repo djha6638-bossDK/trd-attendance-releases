@@ -2,7 +2,7 @@ class AppConstants {
   AppConstants._();
 
   static const String appName = 'TRD Attendance';
-  static const String appVersion = '0.4.5';
+  static const String appVersion = '0.4.6';
   static const String appTagline = 'Staff attendance, simplified.';
 
   /// Shown in the app-info dialog and the home drawer footer.

@@ -161,6 +161,20 @@ void main() {
     expect(find.text('Hide staff'), findsOneWidget);
   });
 
+  testWidgets('hide asks for confirmation first', (tester) async {
+    await pumpDashboard(tester);
+
+    await tester.tap(find.text('Rahul Kumar'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Hide staff'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hide staff'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hide staff member?'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+  });
+
   testWidgets('shows update card when a newer release exists', (tester) async {
     await pumpDashboard(
       tester,
@@ -174,6 +188,16 @@ void main() {
 
     expect(find.text('New update available'), findsOneWidget);
     expect(find.text('Update now'), findsOneWidget);
+  });
+
+  testWidgets('drawer offers a manual update check', (tester) async {
+    await pumpDashboard(tester);
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Check for updates'), findsOneWidget);
+    expect(find.text('Hidden staff'), findsOneWidget);
   });
 
   // Keep references used by fixtures readable for future tests.

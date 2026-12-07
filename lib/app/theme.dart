@@ -43,9 +43,9 @@ class AppTheme {
 
     const textTheme = TextTheme(
       displaySmall: TextStyle(
-        fontSize: 32,
+        fontSize: 28,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.8,
+        letterSpacing: -0.6,
         height: 1.15,
       ),
       headlineSmall: TextStyle(
@@ -89,7 +89,7 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           side: const BorderSide(color: line),
         ),
       ),
@@ -97,8 +97,8 @@ class AppTheme {
         filled: true,
         fillColor: white,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 18,
-          vertical: 18,
+          horizontal: 16,
+          vertical: 13,
         ),
         hintStyle: const TextStyle(color: muted, fontSize: 15),
         labelStyle: const TextStyle(color: muted, fontSize: 15),
@@ -131,7 +131,7 @@ class AppTheme {
           foregroundColor: white,
           disabledBackgroundColor: line,
           disabledForegroundColor: muted,
-          minimumSize: const Size.fromHeight(54),
+          minimumSize: const Size.fromHeight(50),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
@@ -141,7 +141,7 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: navy,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size.fromHeight(48),
           side: const BorderSide(color: line),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
