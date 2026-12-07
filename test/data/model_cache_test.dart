@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:staff_attendance/core/app_constants.dart';
 import 'package:staff_attendance/data/models/attendance_record.dart';
 import 'package:staff_attendance/data/models/staff.dart';
 
@@ -133,10 +132,6 @@ void main() {
     expect(Staff.fromMap({'uid': 'uid-10'}).hiddenByAdmin, isFalse);
   });
 
-  test('allowlisted employee ids get admin access', () {
-    expect(AppConstants.isAdminEmpId('123'), isTrue);
-    expect(AppConstants.isAdminEmpId(' 123 '), isTrue);
-    expect(AppConstants.isAdminEmpId('124'), isFalse);
-    expect(AppConstants.isAdminEmpId('KIR001'), isFalse);
-  });
+  // Admin access now comes from the staff directory role; see
+  // staff_directory_entry_test.dart.
 }

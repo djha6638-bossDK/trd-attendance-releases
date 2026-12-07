@@ -13,6 +13,7 @@ class BlockedScreen extends ConsumerWidget {
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
     await ref.read(reminderServiceProvider).cancelAllReminders();
+    await ref.read(credentialsStoreProvider).clear();
     await ref.read(authRepositoryProvider).signOut();
     ref.invalidate(authStateProvider);
     ref.invalidate(currentStaffProvider);

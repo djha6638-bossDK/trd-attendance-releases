@@ -118,6 +118,14 @@ service cloud.firestore {
 
     // Staff profiles are normally created by self-registration. The seed
     // script / future admin tools use the Admin SDK, which bypasses rules.
+    // Office staff directory: single-document lookup by employee number
+    // for signup auto-fill (no listing from the app).
+    match /staffDirectory/{empId} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
     match /staff/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
 
@@ -134,9 +142,11 @@ service cloud.firestore {
         && request.resource.data.designation.size() <= 60
         && request.resource.data.phone is string
         && request.resource.data.phone.size() <= 20
-        && (request.resource.data.role == 'staff'
-          || (request.resource.data.role == 'admin'
-            && request.resource.data.empId in ['123']))
+        && (
+          !exists(/databases/$(database)/documents/staffDirectory/$(request.resource.data.empId))
+            ? request.resource.data.role == 'staff'
+            : request.resource.data.role == get(/databases/$(database)/documents/staffDirectory/$(request.resource.data.empId)).data.role
+        )
         && request.resource.data.active == true
         && request.resource.data.mustChangePassword == false
         && (!('restDay' in request.resource.data)
@@ -251,10 +261,11 @@ service cloud.firestore {
         && requestId == request.resource.data.date + '_' + request.resource.data.uid
         && request.resource.data.requestedAt == request.time;
 
-      // The owner may rewrite their still-pending request.
+      // The owner may rewrite a still-pending request, or resubmit after
+      // a rejection with a fresh reason and proposal.
       allow update: if signedIn()
         && resource.data.uid == request.auth.uid
-        && resource.data.state == 'pending'
+        && resource.data.state in ['pending', 'rejected']
         && validAttendanceRequest()
         && requestId == request.resource.data.date + '_' + request.resource.data.uid;
 

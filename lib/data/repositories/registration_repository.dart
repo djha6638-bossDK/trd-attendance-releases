@@ -1,10 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-import '../../core/app_constants.dart';
 import '../../core/firestore_paths.dart';
 import '../models/staff.dart';
 import 'auth_repository.dart';
+import 'staff_directory_repository.dart';
 
 /// Creates a staff account from inside the app.
 ///
@@ -13,10 +13,11 @@ import 'auth_repository.dart';
 /// If the profile write fails, the new Auth user is removed so the employee
 /// id can be used again.
 class RegistrationRepository {
-  RegistrationRepository(this._auth, this._db);
+  RegistrationRepository(this._auth, this._db, {this._directoryGateway});
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
+  final StaffDirectoryGateway? _directoryGateway;
 
   static final RegExp _empIdPattern = RegExp(
     r'^[A-Z0-9][A-Z0-9._-]{1,18}[A-Z0-9]$',
@@ -60,6 +61,9 @@ class RegistrationRepository {
       );
     }
 
+    final directoryEntry = await _directoryGateway?.fetchByEmpId(displayEmpId);
+    final role = directoryEntry?.role ?? 'staff';
+
     final credential = await _auth.createUserWithEmailAndPassword(
       email: AuthRepository.emailForEmpId(displayEmpId),
       password: password,
@@ -78,9 +82,10 @@ class RegistrationRepository {
         name: displayName,
         restDay: restDay,
         designation: displayDesignation,
-        // Test admin access: allowlisted employee IDs get the admin role.
-        // Keep in sync with firestore.rules and AppConstants.adminEmpIds.
-        role: AppConstants.isAdminEmpId(displayEmpId) ? 'admin' : 'staff',
+        // Role comes from the staff directory (seeded office records);
+        // employee numbers without a directory entry register as staff.
+        // Security rules enforce the same role server-side.
+        role: role,
       );
     } catch (error) {
       await _deleteAuthUser(user);

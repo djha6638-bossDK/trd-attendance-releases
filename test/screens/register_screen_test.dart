@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:staff_attendance/app/theme.dart';
+import 'package:staff_attendance/data/models/staff_directory_entry.dart';
+import 'package:staff_attendance/data/repositories/staff_directory_repository.dart';
+import 'package:staff_attendance/providers/firebase_providers.dart';
 import 'package:staff_attendance/screens/auth/register_screen.dart';
 
 void main() {
@@ -38,10 +41,54 @@ void main() {
     await tester.enterText(fields.at(3), 'secret1');
     await tester.enterText(fields.at(4), 'secret2');
 
+    // Let the employee-number directory lookup (600 ms debounce) finish.
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+
     await tester.ensureVisible(find.text('Create account'));
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
 
     expect(find.text('Passwords do not match'), findsOneWidget);
   });
+
+  testWidgets('directory match prefills name and designation', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          staffDirectoryGatewayProvider.overrideWithValue(_FakeDirectory()),
+        ],
+        child: MaterialApp(theme: AppTheme.light, home: const RegisterScreen()),
+      ),
+    );
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'KIR777');
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+
+    final updated = tester
+        .widgetList<TextFormField>(find.byType(TextFormField))
+        .toList();
+    expect(updated[1].controller!.text, 'Test Person');
+    expect(updated[2].controller!.text, 'Technician');
+    expect(find.textContaining('Staff record found'), findsOneWidget);
+  });
+}
+
+class _FakeDirectory implements StaffDirectoryGateway {
+  @override
+  Future<StaffDirectoryEntry?> fetchByEmpId(String empId) async {
+    if (empId == 'KIR777') {
+      return const StaffDirectoryEntry(
+        empId: 'KIR777',
+        name: 'Test Person',
+        designation: 'Technician',
+        workingUnder: 'SSE/IC/TRD/KIR',
+        gradePayLevel: '5',
+        role: 'staff',
+      );
+    }
+    return null;
+  }
 }

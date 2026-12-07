@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:staff_attendance/app/theme.dart';
 import 'package:staff_attendance/core/date_utils.dart';
 import 'package:staff_attendance/data/models/attendance_record.dart';
+import 'package:staff_attendance/data/models/attendance_request.dart';
 import 'package:staff_attendance/data/models/staff.dart';
 import 'package:staff_attendance/providers/attendance_providers.dart';
 import 'package:staff_attendance/data/models/app_settings.dart';
@@ -46,6 +47,7 @@ void main() {
     WidgetTester tester,
     AttendanceRecord? today, {
     AppSettings settings = AppSettings.defaults,
+    List<AttendanceRequest>? myRequests,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -59,6 +61,9 @@ void main() {
           ),
           updateCheckProvider.overrideWith((ref) async => null),
           appSettingsProvider.overrideWith((ref) async => settings),
+          myAttendanceRequestsProvider.overrideWith(
+            (ref, uid) => Stream.value(myRequests ?? const []),
+          ),
         ],
         child: MaterialApp(theme: AppTheme.light, home: const HomeScreen()),
       ),
@@ -119,5 +124,36 @@ void main() {
     expect(find.text('Request for attendance'), findsOneWidget);
     expect(find.text('Mark attendance'), findsNothing);
     expect(find.textContaining('Filling time ended'), findsOneWidget);
+  });
+
+  testWidgets('request option hides while a request is pending', (
+    tester,
+  ) async {
+    final now = AppDate.nowIst();
+    final oneMinuteAgo = (now.hour * 60 + now.minute + 1439) % 1440;
+    final pending = AttendanceRequest(
+      id: '${AppDate.todayKey()}_uid-1',
+      uid: 'uid-1',
+      empId: 'KIR001',
+      staffName: 'Rahul Kumar',
+      phone: '+919000000001',
+      date: AppDate.todayKey(),
+      status: AttendanceStatus.onDuty,
+      station: 'Main gate',
+      leaveFrom: null,
+      leaveTo: null,
+      reason: 'Bus late tha',
+      state: AttendanceRequestState.pending,
+      requestedAt: DateTime.utc(2026, 12, 7, 4),
+    );
+    await pumpHome(
+      tester,
+      null,
+      settings: AppSettings(cutoffEnabled: true, cutoffMinutes: oneMinuteAgo),
+      myRequests: [pending],
+    );
+
+    expect(find.text('Request for attendance'), findsNothing);
+    expect(find.textContaining('waiting for admin approval'), findsOneWidget);
   });
 }

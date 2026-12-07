@@ -246,6 +246,22 @@ void main() {
     );
   });
 
+  testWidgets('filter menu narrows the staff list by status', (tester) async {
+    await pumpDashboard(tester);
+
+    await tester.tap(find.byIcon(Icons.filter_list_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('All staff'), findsOneWidget);
+    expect(find.text('Rest staff'), findsOneWidget);
+
+    await tester.tap(find.text('Leave staff'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Priya Singh'), findsOneWidget);
+    expect(find.text('Rahul Kumar'), findsNothing);
+    expect(find.text('Amit Verma'), findsNothing);
+  });
+
   // Keep references used by fixtures readable for future tests.
   test('fixtures are distinct', () {
     expect(rahul.uid, 'u1');

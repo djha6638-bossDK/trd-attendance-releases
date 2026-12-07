@@ -32,7 +32,7 @@ class _AttendanceRequestHistoryScreenState
     await ref
         .read(attendanceRequestRepositoryProvider)
         .markRequestsSeen(staff.uid, requests.map((request) => request.id));
-    ref.invalidate(unseenRejectedRequestsProvider(staff.uid));
+    ref.invalidate(unseenRequestDecisionsProvider(staff.uid));
   }
 
   @override

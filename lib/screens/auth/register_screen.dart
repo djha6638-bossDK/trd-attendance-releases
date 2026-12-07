@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
-import '../../core/app_constants.dart';
 import '../../core/date_utils.dart';
 import '../../data/models/staff.dart';
+import '../../data/models/staff_directory_entry.dart';
 import '../../data/repositories/registration_repository.dart';
 import '../../providers/auth_providers.dart';
 import '../../providers/firebase_providers.dart';
@@ -37,6 +37,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _obscureConfirm = true;
   bool _loading = false;
   String _restDay = Staff.restDayNotFixed;
+  StaffDirectoryEntry? _directoryEntry;
+  bool _checkingDirectory = false;
+  bool _recordNotFound = false;
+  bool _autoFilled = false;
+  int _lookupSeq = 0;
   String? _error;
 
   @override
@@ -51,6 +56,53 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _passwordFocus.dispose();
     _confirmFocus.dispose();
     super.dispose();
+  }
+
+  /// Looks the typed employee number up in the office staff directory
+  /// (debounced). A found record prefills name/designation — both stay
+  /// editable. A missing record just leaves manual entry.
+  void _onEmpIdChanged(String value) {
+    final seq = ++_lookupSeq;
+    final normalized = StaffDirectoryEntry.normalizeEmpId(value);
+    if (_autoFilled) {
+      _nameController.clear();
+      _designationController.clear();
+      _autoFilled = false;
+    }
+    setState(() {
+      _directoryEntry = null;
+      _recordNotFound = false;
+      _checkingDirectory = normalized.length >= 3;
+    });
+    if (normalized.length < 3) {
+      return;
+    }
+    Future.delayed(const Duration(milliseconds: 600), () async {
+      if (!mounted || seq != _lookupSeq) {
+        return;
+      }
+      StaffDirectoryEntry? entry;
+      try {
+        entry = await ref
+            .read(staffDirectoryGatewayProvider)
+            .fetchByEmpId(normalized);
+      } catch (_) {
+        entry = null;
+      }
+      if (!mounted || seq != _lookupSeq) {
+        return;
+      }
+      setState(() {
+        _checkingDirectory = false;
+        _directoryEntry = entry;
+        _recordNotFound = entry == null;
+        if (entry != null) {
+          _nameController.text = entry.name;
+          _designationController.text = entry.designation;
+          _autoFilled = true;
+        }
+      });
+    });
   }
 
   Future<void> _submit() async {
@@ -89,9 +141,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   name: _nameController.text.trim(),
                   designation: _designationController.text.trim(),
                   phone: '',
-                  role: AppConstants.isAdminEmpId(_empIdController.text)
-                      ? 'admin'
-                      : 'staff',
+                  role: _directoryEntry?.role ?? 'staff',
                   active: true,
                   mustChangePassword: false,
                   restDay: _restDay,
@@ -107,14 +157,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           );
         }
       }
-
-      // Remember the credentials so the next sign-in is automatic.
-      await ref
-          .read(credentialsStoreProvider)
-          .save(
-            empId: _empIdController.text,
-            password: _passwordController.text,
-          );
 
       if (!mounted) {
         return;
@@ -247,15 +289,78 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                     ),
                                     const _UpperCaseTextFormatter(),
                                   ],
-                                  decoration: const InputDecoration(
+                                  decoration: InputDecoration(
                                     labelText: 'Employee ID',
                                     hintText: 'e.g. KIR005',
-                                    prefixIcon: Icon(Icons.badge_outlined),
+                                    prefixIcon: const Icon(
+                                      Icons.badge_outlined,
+                                    ),
+                                    suffixIcon: _checkingDirectory
+                                        ? const Padding(
+                                            padding: EdgeInsets.all(12),
+                                            child: SizedBox(
+                                              width: 18,
+                                              height: 18,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            ),
+                                          )
+                                        : _directoryEntry != null
+                                        ? const Icon(
+                                            Icons.check_circle_rounded,
+                                            color: AppTheme.success,
+                                            size: 20,
+                                          )
+                                        : null,
                                   ),
+                                  onChanged: _onEmpIdChanged,
                                   validator: _validateEmpId,
                                   onFieldSubmitted: (_) =>
                                       _nameFocus.requestFocus(),
                                 ),
+                                if (_directoryEntry != null) ...[
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.check_circle_rounded,
+                                        size: 15,
+                                        color: AppTheme.success,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          [
+                                            'Staff record found',
+                                            if (_directoryEntry!
+                                                .workingUnder
+                                                .isNotEmpty)
+                                              _directoryEntry!.workingUnder,
+                                            if (_directoryEntry!
+                                                .gradePayLevel
+                                                .isNotEmpty)
+                                              'Grade ${_directoryEntry!.gradePayLevel}',
+                                          ].join(' • '),
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppTheme.success,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ] else if (_recordNotFound) ...[
+                                  const SizedBox(height: 6),
+                                  const Text(
+                                    'No staff record found — fill details manually.',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppTheme.muted,
+                                    ),
+                                  ),
+                                ],
                                 const SizedBox(height: 12),
                                 TextFormField(
                                   controller: _nameController,
@@ -390,7 +495,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                 PrimaryButton(
                                   label: 'Create account',
                                   onPressed: _submit,
-                                  loading: _loading,
+                                  loading: _loading || _checkingDirectory,
                                   icon: Icons.person_add_alt_1_rounded,
                                 ),
                                 const SizedBox(height: 8),

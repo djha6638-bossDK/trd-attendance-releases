@@ -41,6 +41,8 @@ class ProfileScreen extends ConsumerWidget {
     // Reminders belong to this account; clear them before signing out so the
     // next user on this phone does not get the previous user's reminders.
     await ref.read(reminderServiceProvider).cancelAllReminders();
+    // Forget remembered credentials: the next sign-in must be typed fresh.
+    await ref.read(credentialsStoreProvider).clear();
     await ref.read(authRepositoryProvider).signOut();
     ref.invalidate(authStateProvider);
     ref.invalidate(currentStaffProvider);

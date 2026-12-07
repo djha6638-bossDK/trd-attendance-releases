@@ -41,9 +41,9 @@ final pendingAttendanceRequestsProvider =
       return ref.watch(attendanceRequestRepositoryProvider).watchPending();
     });
 
-/// Rejected requests this staff member has not seen yet (drives the red
-/// bell on the staff home).
-final unseenRejectedRequestsProvider = FutureProvider.autoDispose
+/// Decided (approved or rejected) requests this staff member has not
+/// seen yet (drives the red bell on the staff home).
+final unseenRequestDecisionsProvider = FutureProvider.autoDispose
     .family<int, String>((ref, uid) async {
       final requests = await ref.watch(
         myAttendanceRequestsProvider(uid).future,
@@ -54,7 +54,7 @@ final unseenRejectedRequestsProvider = FutureProvider.autoDispose
       return requests
           .where(
             (request) =>
-                request.state == AttendanceRequestState.rejected &&
+                request.state != AttendanceRequestState.pending &&
                 !seen.contains(request.id),
           )
           .length;

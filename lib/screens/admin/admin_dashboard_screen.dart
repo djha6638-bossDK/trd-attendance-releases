@@ -40,6 +40,10 @@ class AdminDashboardScreen extends ConsumerStatefulWidget {
 class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   String _query = '';
 
+  /// Status filter for the staff list. Always starts at 'all' when the
+  /// dashboard opens (never persisted).
+  String _filter = 'all';
+
   Staff get staff => widget.staff;
 
   Future<void> _refresh() async {
@@ -156,21 +160,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 8, 20, 4),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'MENU',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.2,
-                  color: AppTheme.muted,
-                ),
-              ),
-            ),
-          ),
           Expanded(
             child: ListView(
               padding: EdgeInsets.zero,
@@ -279,9 +268,15 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final visible = data?.visible ?? const <StaffTodayStatus>[];
 
     final query = _query.trim().toLowerCase();
+    final byStatus = switch (_filter) {
+      'rest' => visible.where((row) => row.isRest).toList(),
+      'leave' => visible.where((row) => row.isLeave).toList(),
+      'notMarked' => visible.where((row) => !row.isMarked).toList(),
+      _ => visible,
+    };
     final filtered = query.isEmpty
-        ? visible
-        : visible
+        ? byStatus
+        : byStatus
               .where(
                 (row) =>
                     row.staff.name.toLowerCase().contains(query) ||
@@ -616,6 +611,44 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                       style: Theme.of(
                         context,
                       ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: 'Filter staff',
+                      icon: const Icon(
+                        Icons.filter_list_rounded,
+                        color: AppTheme.navy,
+                        size: 21,
+                      ),
+                      initialValue: _filter,
+                      onSelected: (value) => setState(() => _filter = value),
+                      itemBuilder: (context) => [
+                        for (final option in [
+                          ('all', 'All staff', Icons.people_outline),
+                          ('rest', 'Rest staff', Icons.bedtime_outlined),
+                          ('leave', 'Leave staff', Icons.event_note_outlined),
+                          ('notMarked', 'Not marked', Icons.schedule_rounded),
+                        ])
+                          PopupMenuItem<String>(
+                            value: option.$1,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  option.$3,
+                                  size: 19,
+                                  color: AppTheme.muted,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(child: Text(option.$2)),
+                                if (_filter == option.$1)
+                                  const Icon(
+                                    Icons.check_rounded,
+                                    size: 18,
+                                    color: AppTheme.navy,
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),

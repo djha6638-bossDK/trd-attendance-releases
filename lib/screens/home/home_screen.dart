@@ -6,6 +6,7 @@ import '../../app/theme.dart';
 import '../../core/app_constants.dart';
 import '../../core/date_utils.dart';
 import '../../data/models/attendance_record.dart';
+import '../../data/models/attendance_request.dart';
 import '../../data/models/staff.dart';
 import '../../providers/attendance_providers.dart';
 import '../../providers/auth_providers.dart';
@@ -117,7 +118,7 @@ class _HomeBody extends ConsumerWidget {
     if (sent != true || !context.mounted) {
       return;
     }
-    ref.invalidate(unseenRejectedRequestsProvider(staff.uid));
+    ref.invalidate(unseenRequestDecisionsProvider(staff.uid));
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Request sent to admin.')));
@@ -225,21 +226,6 @@ class _HomeBody extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 10),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 8, 20, 4),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'MENU',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.2,
-                  color: AppTheme.muted,
-                ),
-              ),
-            ),
-          ),
           DrawerTile(
             icon: Icons.notifications_active_outlined,
             title: 'Attendance reminder',
@@ -432,6 +418,14 @@ class _HomeBody extends ConsumerWidget {
         (deadlineSettings?.isPastCutoff(AppDate.nowIst()) ?? false)
         ? deadlineSettings!.cutoffLabel
         : null;
+    final myRequests =
+        ref.read(myAttendanceRequestsProvider(staff.uid)).asData?.value ??
+        const <AttendanceRequest>[];
+    final requestPending = myRequests.any(
+      (request) =>
+          request.date == AppDate.todayKey() &&
+          request.state == AttendanceRequestState.pending,
+    );
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppTheme.white,
@@ -444,6 +438,7 @@ class _HomeBody extends ConsumerWidget {
         record: record,
         isToday: isToday,
         cutoffLabel: cutoffLabel,
+        requestPending: requestPending,
         onRequest: () {
           Navigator.of(sheetContext).pop();
           _openAttendanceRequest(context, ref);
@@ -499,8 +494,16 @@ class _HomeBody extends ConsumerWidget {
     final cutoffLabel = (appSettings?.isPastCutoff(AppDate.nowIst()) ?? false)
         ? appSettings!.cutoffLabel
         : null;
-    final unseenRejected =
-        ref.watch(unseenRejectedRequestsProvider(staff.uid)).asData?.value ?? 0;
+    final unseenDecisions =
+        ref.watch(unseenRequestDecisionsProvider(staff.uid)).asData?.value ?? 0;
+    final myRequests =
+        ref.watch(myAttendanceRequestsProvider(staff.uid)).asData?.value ??
+        const <AttendanceRequest>[];
+    final todayRequestPending = myRequests.any(
+      (request) =>
+          request.date == AppDate.todayKey() &&
+          request.state == AttendanceRequestState.pending,
+    );
 
     // Newer GitHub release, when there is one (null while checking, when
     // offline, and when the user dismissed this version).
@@ -521,14 +524,14 @@ class _HomeBody extends ConsumerWidget {
           IconButton(
             tooltip: 'My requests',
             icon: Badge(
-              isLabelVisible: unseenRejected > 0,
-              label: Text('$unseenRejected'),
+              isLabelVisible: unseenDecisions > 0,
+              label: Text('$unseenDecisions'),
               backgroundColor: AppTheme.danger,
               child: Icon(
-                unseenRejected > 0
+                unseenDecisions > 0
                     ? Icons.notifications_active_outlined
                     : Icons.notifications_none_outlined,
-                color: unseenRejected > 0 ? AppTheme.danger : AppTheme.teal,
+                color: unseenDecisions > 0 ? AppTheme.danger : AppTheme.teal,
               ),
             ),
             onPressed: () => Navigator.of(context).push(
@@ -620,6 +623,7 @@ class _HomeBody extends ConsumerWidget {
                 _TodayCard(
                   attendance: todayAsync,
                   cutoffLabel: cutoffLabel,
+                  requestPending: todayRequestPending,
                   onRequestAttendance: () =>
                       _openAttendanceRequest(context, ref),
                   onMark: () => _openAttendanceSheet(context, ref),
@@ -729,6 +733,7 @@ class _TodayCard extends StatelessWidget {
     required this.onRetry,
     this.cutoffLabel,
     this.onRequestAttendance,
+    this.requestPending = false,
   });
 
   final AsyncValue<AttendanceRecord?> attendance;
@@ -739,6 +744,10 @@ class _TodayCard extends StatelessWidget {
   /// offers a request instead of marking.
   final String? cutoffLabel;
   final VoidCallback? onRequestAttendance;
+
+  /// True while a request for today is waiting for admin approval: the
+  /// request option then disappears until the admin decides.
+  final bool requestPending;
 
   @override
   Widget build(BuildContext context) {
@@ -842,7 +851,9 @@ class _TodayCard extends StatelessWidget {
             const SizedBox(height: 12),
             if (record == null)
               Text(
-                cutoffLabel != null
+                requestPending
+                    ? 'Request sent — waiting for admin approval.'
+                    : cutoffLabel != null
                     ? 'Filling time ended at $cutoffLabel today. Send a '
                           'request to the admin to mark your attendance.'
                     : 'Mark today as on duty, rest or leave. If you are on '
@@ -867,30 +878,32 @@ class _TodayCard extends StatelessWidget {
                     : AppDate.instantTimeLabel(record.markedAt!),
               ),
             ],
-            const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: record == null && cutoffLabel != null
-                    ? onRequestAttendance
-                    : onMark,
-                icon: Icon(
-                  record == null && cutoffLabel != null
-                      ? Icons.send_rounded
-                      : record == null
-                      ? Icons.fact_check_outlined
-                      : Icons.edit_outlined,
-                  size: 20,
-                ),
-                label: Text(
-                  record == null && cutoffLabel != null
-                      ? 'Request for attendance'
-                      : record == null
-                      ? 'Mark attendance'
-                      : 'Update today\'s entry',
+            if (!(record == null && cutoffLabel != null && requestPending)) ...[
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: record == null && cutoffLabel != null
+                      ? onRequestAttendance
+                      : onMark,
+                  icon: Icon(
+                    record == null && cutoffLabel != null
+                        ? Icons.send_rounded
+                        : record == null
+                        ? Icons.fact_check_outlined
+                        : Icons.edit_outlined,
+                    size: 20,
+                  ),
+                  label: Text(
+                    record == null && cutoffLabel != null
+                        ? 'Request for attendance'
+                        : record == null
+                        ? 'Mark attendance'
+                        : 'Update today\'s entry',
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -1023,6 +1036,7 @@ class _DayDetailSheet extends StatelessWidget {
     required this.onMark,
     this.cutoffLabel,
     this.onRequest,
+    this.requestPending = false,
   });
 
   final DateTime date;
@@ -1033,6 +1047,9 @@ class _DayDetailSheet extends StatelessWidget {
   /// Non-null when today's filling deadline has passed.
   final String? cutoffLabel;
   final VoidCallback? onRequest;
+
+  /// True while a request for today waits for admin approval.
+  final bool requestPending;
 
   @override
   Widget build(BuildContext context) {
@@ -1090,7 +1107,15 @@ class _DayDetailSheet extends StatelessWidget {
                   height: 1.55,
                 ),
               ),
-              if (isToday && cutoffLabel != null) ...[
+              if (isToday && cutoffLabel != null && requestPending) ...[
+                const SizedBox(height: 14),
+                Text(
+                  'Request sent — waiting for admin approval.',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
+                ),
+              ] else if (isToday && cutoffLabel != null) ...[
                 const SizedBox(height: 14),
                 Text(
                   'Filling time ended at $cutoffLabel today. Send a '
@@ -1213,6 +1238,7 @@ class _UnavailableAccount extends ConsumerWidget {
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
     await ref.read(reminderServiceProvider).cancelAllReminders();
+    await ref.read(credentialsStoreProvider).clear();
     await ref.read(authRepositoryProvider).signOut();
     ref.invalidate(authStateProvider);
     ref.invalidate(currentStaffProvider);

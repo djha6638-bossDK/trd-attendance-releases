@@ -7,6 +7,7 @@ import '../data/repositories/attendance_repository.dart';
 import '../data/repositories/attendance_request_repository.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/registration_repository.dart';
+import '../data/repositories/staff_directory_repository.dart';
 import '../data/repositories/staff_repository.dart';
 import 'cache_providers.dart';
 
@@ -25,10 +26,15 @@ final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AuthRepository(ref.watch(firebaseAuthProvider)),
 );
 
+final staffDirectoryGatewayProvider = Provider<StaffDirectoryGateway>(
+  (ref) => FirestoreStaffDirectoryGateway(ref.watch(firestoreProvider)),
+);
+
 final registrationRepositoryProvider = Provider<RegistrationRepository>(
   (ref) => RegistrationRepository(
     ref.watch(firebaseAuthProvider),
     ref.watch(firestoreProvider),
+    directoryGateway: ref.watch(staffDirectoryGatewayProvider),
   ),
 );
 

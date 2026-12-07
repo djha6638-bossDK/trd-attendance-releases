@@ -5,6 +5,7 @@
   "scripts": {
     "seed:emulator": "node seed.mjs --emulator",
     "seed:production": "node seed.mjs",
+    "clean-seed:directory": "node clean-and-seed-directory.mjs",
     "check:emulator": "node smoke-test.mjs"
   },
   "dependencies": {
