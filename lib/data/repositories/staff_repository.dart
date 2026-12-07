@@ -110,15 +110,34 @@ class StaffRepository {
     );
   }
 
-  /// Cache-first full staff list (all roles, alphabetical). Used by the
-  /// admin dashboard; the list is small (tens of staff), so a server fetch
-  /// is only needed on a cache miss or once the staff TTL expires.
+  /// Cache-first full staff list (all roles, alphabetical). Kept for
+  /// non-dashboard callers; the admin dashboard uses
+  /// [getAllStaffFreshOrCache] so new signups appear immediately.
   Future<List<Staff>> getAllStaffCachedOrFetch(String adminUid) async {
     final cached = await readAllStaffCached(adminUid);
     if (cached != null && !cached.isStale(CachePolicy.staff)) {
       return cached.value;
     }
     return fetchAndCacheAllStaff(adminUid);
+  }
+
+  /// Fresh-first staff list for the admin dashboard.
+  ///
+  /// New signups must appear immediately, so the server is asked first and
+  /// the cache is only an offline fallback. The dashboard re-runs this on
+  /// every load and on pull-to-refresh (the list is small, so the extra
+  /// read is negligible). [getAllStaffCachedOrFetch] keeps the older
+  /// cache-first behaviour available for non-dashboard callers.
+  Future<List<Staff>> getAllStaffFreshOrCache(String adminUid) async {
+    try {
+      return await fetchAndCacheAllStaff(adminUid);
+    } catch (error) {
+      final cached = await readAllStaffCached(adminUid);
+      if (cached != null) {
+        return cached.value;
+      }
+      rethrow;
+    }
   }
 
   /// Reads every staff profile from Firestore and caches the list under the

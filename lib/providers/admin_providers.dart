@@ -16,13 +16,14 @@ class AdminDashboardData {
   final List<Staff> hidden;
 }
 
-/// Full staff list (cache-first, then Firestore). Admin-only data: the
+/// Full staff list (fresh from Firestore, cache as offline fallback) so
+/// new signups appear on the dashboard immediately. Admin-only data: the
 /// rules reject this query for normal users.
 final adminStaffListProvider = FutureProvider.autoDispose
     .family<List<Staff>, String>((ref, adminUid) {
       return ref
           .watch(staffRepositoryProvider)
-          .getAllStaffCachedOrFetch(adminUid);
+          .getAllStaffFreshOrCache(adminUid);
     });
 
 /// All attendance records for one date key. Fresh server read each time the
