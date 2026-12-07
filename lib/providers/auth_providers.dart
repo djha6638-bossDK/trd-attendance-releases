@@ -6,7 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/cache/cache_policy.dart';
 import '../data/models/staff.dart';
 import '../data/repositories/staff_repository.dart';
+import '../services/credentials_store.dart';
 import 'firebase_providers.dart';
+
+/// Encrypted on-device store for remembered login credentials.
+final credentialsStoreProvider = Provider<CredentialsStore>(
+  (ref) => CredentialsStore(),
+);
 
 /// Loads the staff profile that belongs to the signed-in Firebase user.
 /// A null value means the account is not linked to a staff record.

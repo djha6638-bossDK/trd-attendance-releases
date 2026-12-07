@@ -58,6 +58,21 @@ class AuthException implements Exception {
   String toString() => message;
 }
 
+/// True when sign-in failed because the credentials themselves were
+/// rejected (wrong password / unknown account), as opposed to a network
+/// or unavailable-service problem.
+bool isCredentialError(Object error) {
+  if (error is FirebaseAuthException) {
+    return const {
+      'wrong-password',
+      'invalid-credential',
+      'user-not-found',
+      'invalid-email',
+    }.contains(error.code);
+  }
+  return false;
+}
+
 /// Converts Firebase auth errors into short, staff-friendly messages.
 String authErrorMessage(Object error) {
   if (error is AuthException) {

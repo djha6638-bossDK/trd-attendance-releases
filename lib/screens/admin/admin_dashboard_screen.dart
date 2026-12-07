@@ -265,11 +265,43 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       drawer: _buildAdminDrawer(context, data),
       appBar: AppBar(
         titleSpacing: 8,
-        title: const Row(
+        title: Row(
           children: [
-            AppLogo(size: 32),
-            SizedBox(width: 10),
-            Text(AppConstants.appName),
+            const AppLogo(size: 32),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                staff.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.ink,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppTheme.dangerBackground,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: AppTheme.danger.withValues(alpha: 0.35),
+                ),
+              ),
+              child: const Text(
+                'ADMIN',
+                style: TextStyle(
+                  color: AppTheme.danger,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                  height: 1,
+                ),
+              ),
+            ),
           ],
         ),
         actions: [
@@ -629,6 +661,93 @@ class _SummaryStat extends StatelessWidget {
   }
 }
 
+/// Highlighted duty pill shown next to the staff name: the duty location
+/// when on duty, otherwise the day's status (Rest / Leave / Not marked).
+class _DutyPill extends StatelessWidget {
+  const _DutyPill({required this.row});
+
+  final StaffTodayStatus row;
+
+  @override
+  Widget build(BuildContext context) {
+    final staff = row.staff;
+    if (!staff.active) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: AppTheme.background,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: AppTheme.line),
+        ),
+        child: const Text(
+          'Inactive',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.muted,
+          ),
+        ),
+      );
+    }
+
+    final (background, foreground, icon, label) = switch (row.today?.status) {
+      AttendanceStatus.onDuty => (
+        AppTheme.successBackground,
+        AppTheme.success,
+        Icons.place_outlined,
+        row.station ?? 'On duty',
+      ),
+      AttendanceStatus.rest => (
+        AppTheme.restBackground,
+        AppTheme.rest,
+        Icons.bedtime_outlined,
+        'Rest',
+      ),
+      AttendanceStatus.leave => (
+        AppTheme.leaveBackground,
+        AppTheme.leave,
+        Icons.event_note_outlined,
+        'Leave',
+      ),
+      null => (
+        AppTheme.warningBackground,
+        AppTheme.warning,
+        Icons.schedule_rounded,
+        'Not marked',
+      ),
+    };
+
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 170),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: foreground.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: foreground),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: foreground,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _AdminStaffTile extends StatelessWidget {
   const _AdminStaffTile({required this.row, required this.onTap});
 
@@ -638,7 +757,6 @@ class _AdminStaffTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final staff = row.staff;
-    final station = row.station;
     final (avatarBg, avatarFg) = switch (row.today?.status) {
       AttendanceStatus.onDuty => (AppTheme.successBackground, AppTheme.success),
       AttendanceStatus.rest => (AppTheme.restBackground, AppTheme.rest),
@@ -672,19 +790,27 @@ class _AdminStaffTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      staff.name,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.ink,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            staff.name,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.ink,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _DutyPill(row: row),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${staff.designation} • ${staff.empId}',
+                      staff.designation,
                       style: const TextStyle(
                         fontSize: 12.5,
                         color: AppTheme.muted,
@@ -692,56 +818,19 @@ class _AdminStaffTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (station != null) ...[
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.place_outlined,
-                            size: 13,
-                            color: AppTheme.muted,
-                          ),
-                          const SizedBox(width: 3),
-                          Flexible(
-                            child: Text(
-                              station,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: AppTheme.muted,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
+                    const SizedBox(height: 1),
+                    Text(
+                      'Emp no. ${staff.empId}',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppTheme.muted,
                       ),
-                    ],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              if (!staff.active)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.background,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: AppTheme.line),
-                  ),
-                  child: const Text(
-                    'Inactive',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.muted,
-                    ),
-                  ),
-                )
-              else
-                StatusBadge(status: row.today?.status),
               const SizedBox(width: 2),
               const Icon(
                 Icons.chevron_right_rounded,
@@ -782,6 +871,57 @@ class _StaffDetailSheet extends ConsumerWidget {
                 .where((r) => r.status == AttendanceStatus.leave)
                 .length,
           );
+
+    // Full leave range around today (may cross a month boundary), shown
+    // when this staff member is on leave today.
+    final previousMonthAsync = ref.watch(
+      adminStaffMonthProvider((
+        uid: staff.uid,
+        month: AppDate.previousMonth(month),
+      )),
+    );
+    final nextMonthAsync = ref.watch(
+      adminStaffMonthProvider((
+        uid: staff.uid,
+        month: AppDate.nextMonthStart(month),
+      )),
+    );
+    String? leaveRangeLabel;
+    if (today?.isLeave ?? false) {
+      final recordsByDate = <String, AttendanceRecord>{};
+      for (final records in [
+        previousMonthAsync.asData?.value,
+        monthRecords,
+        nextMonthAsync.asData?.value,
+      ]) {
+        if (records == null) {
+          continue;
+        }
+        for (final record in records) {
+          recordsByDate[record.date] = record;
+        }
+      }
+      final leaveDates = recordsByDate.values
+          .where((record) => record.isLeave)
+          .map((record) => record.date)
+          .toSet();
+      final todayDate = AppDate.todayIst();
+      var start = todayDate;
+      while (leaveDates.contains(
+        AppDate.key(DateTime(start.year, start.month, start.day - 1)),
+      )) {
+        start = DateTime(start.year, start.month, start.day - 1);
+      }
+      var end = todayDate;
+      while (leaveDates.contains(
+        AppDate.key(DateTime(end.year, end.month, end.day + 1)),
+      )) {
+        end = DateTime(end.year, end.month, end.day + 1);
+      }
+      leaveRangeLabel = AppDate.isSameDay(start, end)
+          ? AppDate.shortDate(start)
+          : '${AppDate.shortDate(start)} to ${AppDate.shortDate(end)}';
+    }
 
     return SafeArea(
       top: false,
@@ -869,6 +1009,14 @@ class _StaffDetailSheet extends ConsumerWidget {
                   icon: Icons.schedule_rounded,
                   label: 'Marked at',
                   value: AppDate.instantTimeLabel(today!.markedAt!),
+                ),
+              ],
+              if (leaveRangeLabel != null) ...[
+                const SizedBox(height: 14),
+                _DetailLine(
+                  icon: Icons.date_range_outlined,
+                  label: 'Leave dates',
+                  value: leaveRangeLabel,
                 ),
               ],
               const SizedBox(height: 18),

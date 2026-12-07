@@ -38,6 +38,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _loadSavedCredentials(),
+    );
+  }
+
+  /// Prefills remembered credentials and, on the first login-screen visit
+  /// of this launch, automatically signs in with them. After an explicit
+  /// sign-out in the same session the fields stay prefilled but no
+  /// automatic attempt is made (see CredentialsStore.claimAutoLoginAttempt).
+  Future<void> _loadSavedCredentials() async {
+    final store = ref.read(credentialsStoreProvider);
+    final saved = await store.load();
+    if (!mounted || saved == null) {
+      return;
+    }
+    _empIdController.text = saved.empId;
+    _passwordController.text = saved.password;
+    if (saved.password.isEmpty || !store.claimAutoLoginAttempt()) {
+      return;
+    }
+    await _submit();
+  }
+
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) {
@@ -56,6 +82,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             empId: _empIdController.text,
             password: _passwordController.text,
           );
+      await ref
+          .read(credentialsStoreProvider)
+          .save(
+            empId: _empIdController.text,
+            password: _passwordController.text,
+          );
       // Clear cached signed-out auth/profile state so the splash screen
       // waits for the new session instead of showing the blocked screen on
       // the first login attempt.
@@ -65,6 +97,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         context.go('/');
       }
     } catch (error) {
+      if (isCredentialError(error) && mounted) {
+        // The remembered password no longer works (changed/reset):
+        // forget it, but keep the employee ID prefilled.
+        await ref.read(credentialsStoreProvider).clearPassword();
+      }
       if (mounted) {
         setState(() => _error = authErrorMessage(error));
       }

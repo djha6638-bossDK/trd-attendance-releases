@@ -108,6 +108,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         }
       }
 
+      // Remember the credentials so the next sign-in is automatic.
+      await ref
+          .read(credentialsStoreProvider)
+          .save(
+            empId: _empIdController.text,
+            password: _passwordController.text,
+          );
+
       if (!mounted) {
         return;
       }

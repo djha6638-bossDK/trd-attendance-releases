@@ -103,6 +103,7 @@ void main() {
   Future<void> pumpDashboard(
     WidgetTester tester, {
     UpdateReleaseInfo? update,
+    List<AttendanceRecord>? monthRecords,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -111,7 +112,7 @@ void main() {
             (ref, uid) async => dashboardData(),
           ),
           adminStaffMonthProvider.overrideWith(
-            (ref, request) async => [rahulRecord],
+            (ref, request) async => monthRecords ?? [rahulRecord],
           ),
           updateCheckProvider.overrideWith((ref) async => update),
         ],
@@ -127,11 +128,15 @@ void main() {
   testWidgets('shows every staff member with today status', (tester) async {
     await pumpDashboard(tester);
 
+    expect(find.text('Admin One'), findsOneWidget);
+    expect(find.text('ADMIN'), findsOneWidget);
     expect(find.text('Rahul Kumar'), findsOneWidget);
     expect(find.text('Main gate'), findsOneWidget);
+    expect(find.text('Technician'), findsOneWidget);
+    expect(find.text('Emp no. KIR001'), findsOneWidget);
     expect(find.text('Priya Singh'), findsOneWidget);
     expect(find.text('Amit Verma'), findsOneWidget);
-    expect(find.text('On duty'), findsOneWidget);
+    expect(find.text('On duty 1'), findsOneWidget);
     expect(find.text('Leave'), findsOneWidget);
     expect(find.text('Not marked'), findsWidgets);
     expect(find.textContaining('On duty 1'), findsOneWidget);
@@ -198,6 +203,43 @@ void main() {
 
     expect(find.text('Check for updates'), findsOneWidget);
     expect(find.text('Hidden staff'), findsOneWidget);
+  });
+
+  testWidgets('leave detail shows the leave date range', (tester) async {
+    final today = AppDate.todayIst();
+    AttendanceRecord leaveOn(DateTime date) => AttendanceRecord(
+      id: '${AppDate.key(date)}_u2',
+      uid: 'u2',
+      phone: '',
+      empId: 'KIR002',
+      staffName: 'Priya Singh',
+      date: AppDate.key(date),
+      status: AttendanceStatus.leave,
+      station: null,
+      remark: null,
+      markedAt: DateTime.utc(2026, 12, 5, 4),
+      updatedAt: DateTime.utc(2026, 12, 5, 4),
+      source: 'self',
+    );
+
+    final from = DateTime(today.year, today.month, today.day - 2);
+    await pumpDashboard(
+      tester,
+      monthRecords: [
+        leaveOn(from),
+        leaveOn(DateTime(today.year, today.month, today.day - 1)),
+        leaveOn(today),
+      ],
+    );
+
+    await tester.tap(find.text('Priya Singh'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Leave dates'), findsOneWidget);
+    expect(
+      find.text('${AppDate.shortDate(from)} to ${AppDate.shortDate(today)}'),
+      findsOneWidget,
+    );
   });
 
   // Keep references used by fixtures readable for future tests.
