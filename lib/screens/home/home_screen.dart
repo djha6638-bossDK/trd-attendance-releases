@@ -14,6 +14,7 @@ import '../../providers/firebase_providers.dart';
 import '../../providers/reminder_providers.dart';
 import '../../providers/sync_providers.dart';
 import '../../providers/update_providers.dart';
+import '../../services/reminder_service.dart';
 import '../../widgets/app_logo.dart';
 import '../../widgets/month_calendar.dart';
 import '../../widgets/status_badge.dart';
@@ -105,10 +106,37 @@ class _HomeBody extends ConsumerWidget {
   }
 
   Widget _buildDrawer(BuildContext context, WidgetRef ref) {
+    final settings =
+        ref.watch(reminderSettingsProvider(staff.uid)).asData?.value ??
+        ReminderSettings.defaults;
+    final enabledTimes = [
+      if (settings.first.enabled)
+        AppDate.timeLabel(
+          DateTime(2000, 1, 1, settings.first.hour, settings.first.minute),
+        ),
+      if (settings.second.enabled)
+        AppDate.timeLabel(
+          DateTime(2000, 1, 1, settings.second.hour, settings.second.minute),
+        ),
+    ];
+    final reminderSummary = enabledTimes.isEmpty
+        ? 'Reminders off'
+        : enabledTimes.join(' • ');
+    final restDaySummary = staff.restWeekday == null
+        ? 'Not fixed'
+        : 'Every ${staff.restDayLabel}';
+
     return Drawer(
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.only(
+          topRight: Radius.circular(16),
+          bottomRight: Radius.circular(16),
+        ),
+      ),
       child: Column(
         children: [
-          DrawerHeader(
+          Container(
+            width: double.infinity,
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
@@ -116,44 +144,66 @@ class _HomeBody extends ConsumerWidget {
                 colors: [AppTheme.navy, AppTheme.teal],
               ),
             ),
-            margin: EdgeInsets.zero,
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                const AppLogo(size: 54),
-                const SizedBox(height: 14),
-                Text(
-                  AppConstants.appName,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
+            child: InkWell(
+              onTap: () {
+                Navigator.of(context).pop();
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (context.mounted) {
+                    context.push('/profile');
+                  }
+                });
+              },
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  MediaQuery.viewPaddingOf(context).top + 20,
+                  20,
+                  18,
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  staff.name,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.92),
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: const AppLogo(size: 52),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      AppConstants.appName,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      staff.name,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.92),
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      '${staff.designation} • ${staff.empId}',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.75),
+                        fontSize: 12.5,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 1),
-                Text(
-                  '${staff.designation} • ${staff.empId}',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.75),
-                    fontSize: 12.5,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+              ),
             ),
           ),
           const SizedBox(height: 10),
@@ -175,6 +225,7 @@ class _HomeBody extends ConsumerWidget {
           _DrawerTile(
             icon: Icons.notifications_active_outlined,
             title: 'Attendance reminder',
+            subtitle: reminderSummary,
             onTap: () {
               Navigator.of(context).pop();
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -189,8 +240,9 @@ class _HomeBody extends ConsumerWidget {
             },
           ),
           _DrawerTile(
-            icon: Icons.weekend_outlined,
+            icon: Icons.bedtime_outlined,
             title: 'Set rest day',
+            subtitle: restDaySummary,
             onTap: () {
               Navigator.of(context).pop();
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -203,24 +255,26 @@ class _HomeBody extends ConsumerWidget {
           const Expanded(child: SizedBox.shrink()),
           const Divider(height: 1, indent: 20, endIndent: 20),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              14 + MediaQuery.viewPaddingOf(context).bottom,
+            ),
             child: Column(
               children: [
                 Text(
                   'Made by ${AppConstants.developerName}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: AppTheme.muted,
+                    color: AppTheme.ink.withValues(alpha: 0.72),
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Version ${AppConstants.appVersion}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppTheme.muted.withValues(alpha: 0.75),
-                  ),
+                  style: const TextStyle(fontSize: 11.5, color: AppTheme.muted),
                 ),
               ],
             ),
@@ -251,14 +305,21 @@ class _HomeBody extends ConsumerWidget {
                 dialogContext,
               ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
             ),
+            const SizedBox(height: 3),
+            Text(
+              AppConstants.appTagline,
+              style: Theme.of(
+                dialogContext,
+              ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
+            ),
             const SizedBox(height: 14),
             const Divider(height: 1),
-            const _DetailRow(
+            const _InfoBlock(
               icon: Icons.person_outline_rounded,
               label: 'Made by',
               value: AppConstants.developerName,
             ),
-            const _DetailRow(
+            const _InfoBlock(
               icon: Icons.email_outlined,
               label: 'Email',
               value: AppConstants.developerEmail,
@@ -430,6 +491,23 @@ class _HomeBody extends ConsumerWidget {
     final records = monthAsync.asData?.value ?? const <AttendanceRecord>[];
     final recordsByDate = {for (final record in records) record.date: record};
 
+    // Month summary counts for the calendar legend. Unmarked days only
+    // count up to today; future leave records don't affect it.
+    final onDutyCount = records
+        .where((record) => record.status == AttendanceStatus.onDuty)
+        .length;
+    final restCount = records
+        .where((record) => record.status == AttendanceStatus.rest)
+        .length;
+    final leaveCount = records
+        .where((record) => record.status == AttendanceStatus.leave)
+        .length;
+    final markedUpToToday = records.where((record) {
+      final date = DateTime.tryParse(record.date);
+      return date != null && !date.isAfter(today);
+    }).length;
+    final unmarkedCount = today.day - markedUpToToday;
+
     // Once today is marked On duty or Rest, the today card has done its job
     // and stays hidden. It remains visible while unmarked (so staff can
     // mark) and throughout Leave days.
@@ -590,20 +668,26 @@ class _HomeBody extends ConsumerWidget {
                           ),
                         ),
                       const SizedBox(height: 12),
-                      const Wrap(
+                      Wrap(
                         alignment: WrapAlignment.center,
                         spacing: 16,
                         runSpacing: 8,
                         children: [
                           _LegendItem(
                             color: AppTheme.success,
-                            label: 'On duty',
+                            label: 'On duty $onDutyCount',
                           ),
-                          _LegendItem(color: AppTheme.rest, label: 'Rest'),
-                          _LegendItem(color: AppTheme.leave, label: 'Leave'),
+                          _LegendItem(
+                            color: AppTheme.rest,
+                            label: 'Rest $restCount',
+                          ),
+                          _LegendItem(
+                            color: AppTheme.leave,
+                            label: 'Leave $leaveCount',
+                          ),
                           _LegendItem(
                             color: AppTheme.line,
-                            label: 'Not marked',
+                            label: 'Not marked $unmarkedCount',
                             outlined: true,
                           ),
                         ],
@@ -634,10 +718,12 @@ class _DrawerTile extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.onTap,
+    this.subtitle,
   });
 
   final IconData icon;
   final String title;
+  final String? subtitle;
   final VoidCallback onTap;
 
   @override
@@ -647,8 +733,9 @@ class _DrawerTile extends StatelessWidget {
         width: 42,
         height: 42,
         decoration: BoxDecoration(
-          color: AppTheme.background,
+          color: AppTheme.restBackground,
           borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.line),
         ),
         child: Icon(icon, color: AppTheme.navy, size: 21),
       ),
@@ -660,13 +747,68 @@ class _DrawerTile extends StatelessWidget {
           color: AppTheme.ink,
         ),
       ),
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle!,
+              style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+            ),
       trailing: const Icon(
         Icons.chevron_right_rounded,
         color: AppTheme.muted,
-        size: 20,
+        size: 22,
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
       onTap: onTap,
+    );
+  }
+}
+
+/// Label-above-value info row used in the app-info dialog. Unlike a
+/// label/value row, the value gets the full width, so long values such as
+/// an email address never break mid-word.
+class _InfoBlock extends StatelessWidget {
+  const _InfoBlock({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 19, color: AppTheme.muted),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+                ),
+                const SizedBox(height: 2),
+                SelectableText(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -126,7 +126,7 @@ class _DayCell extends StatelessWidget {
       dotColor = foreground;
     } else if (isFuture) {
       background = Colors.transparent;
-      foreground = AppTheme.muted.withValues(alpha: 0.35);
+      foreground = AppTheme.muted.withValues(alpha: 0.5);
       dotColor = null;
     } else {
       background = AppTheme.background;

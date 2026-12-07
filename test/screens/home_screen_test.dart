@@ -67,7 +67,7 @@ void main() {
     expect(find.text('Update today\'s entry'), findsNothing);
     // The calendar still shows, including the legend.
     expect(find.text('This month'), findsOneWidget);
-    expect(find.text('On duty'), findsWidgets);
+    expect(find.text('On duty 1'), findsWidgets);
   });
 
   testWidgets('today card stays visible on leave days', (tester) async {
