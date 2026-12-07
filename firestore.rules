@@ -1,0 +1,134 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function staffData() {
+      return get(/databases/$(database)/documents/staff/$(request.auth.uid)).data;
+    }
+
+    function activeStaff() {
+      return signedIn() && staffData().active == true;
+    }
+
+    function validEmpId(empId) {
+      return empId is string
+        && empId.size() >= 3
+        && empId.size() <= 20
+        && empId.matches('^[A-Z0-9][A-Z0-9._-]{1,18}[A-Z0-9]$');
+    }
+
+    function validAttendance() {
+      return request.resource.data.uid == request.auth.uid
+        && request.resource.data.status in ['on_duty', 'rest', 'leave']
+        && request.resource.data.source == 'self'
+        && request.resource.data.date is string
+        && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && (
+          request.resource.data.status != 'on_duty'
+          || (
+            request.resource.data.station is string
+            && request.resource.data.station.size() > 0
+            && request.resource.data.station.size() <= 80
+          )
+        );
+    }
+
+    // Staff profiles are normally created by self-registration. The seed
+    // script / future admin tools use the Admin SDK, which bypasses rules.
+    match /staff/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+
+      // Self-registration: the employee id must be reserved for this Auth
+      // user in the same transaction (see /empIds below).
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && validEmpId(request.resource.data.empId)
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.designation is string
+        && request.resource.data.designation.size() <= 60
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() <= 20
+        && request.resource.data.role == 'staff'
+        && request.resource.data.active == true
+        && request.resource.data.mustChangePassword == false
+        && (!('restDay' in request.resource.data)
+          || request.resource.data.restDay in ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'not_fixed'])
+        && request.resource.data.source == 'self'
+        && !exists(/databases/$(database)/documents/empIds/$(request.resource.data.empId))
+        && getAfter(/databases/$(database)/documents/empIds/$(request.resource.data.empId)).data.uid == uid;
+
+      // Self-registered staff already have mustChangePassword = false. This
+      // update stays for seeded first-login accounts, and also lets staff
+      // change their weekly rest day from the app.
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['mustChangePassword', 'restDay'])
+        && request.resource.data.mustChangePassword == false
+        && (!('restDay' in request.resource.data)
+          || request.resource.data.restDay in ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'not_fixed']);
+
+      allow list, delete: if false;
+    }
+
+    // One document per employee id. Creating the reservation and the staff
+    // profile together makes self-registration race-safe and keeps employee
+    // ids unique. Reservations are never reassigned from the app.
+    match /empIds/{empId} {
+      allow get: if signedIn();
+
+      allow create: if signedIn()
+        && validEmpId(empId)
+        && request.resource.data.empId == empId
+        && request.resource.data.uid == request.auth.uid
+        && !exists(/databases/$(database)/documents/staff/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/staff/$(request.auth.uid)).data.empId == empId;
+
+      allow list, update, delete: if false;
+    }
+
+    match /attendance/{attendanceId} {
+      // Staff can only read their own attendance. Reads are authenticated by
+      // uid alone: adding activeStaff() here would bill an extra staff read on
+      // every cached-cache-miss read. The app blocks inactive accounts, and
+      // writes below still require an active profile.
+      allow get: if signedIn()
+        && attendanceId.matches(
+             '^[0-9]{4}-[0-9]{2}-[0-9]{2}_' + request.auth.uid + '$'
+           );
+
+      // List queries (month view) must be constrained to the caller's uid.
+      allow list: if signedIn()
+        && resource.data.uid == request.auth.uid;
+
+      // One document per staff member per day. The id must be
+      // "<yyyy-MM-dd>_<uid>".
+      allow create: if activeStaff()
+        && validAttendance()
+        && attendanceId == request.resource.data.date + '_' + request.auth.uid
+        && request.resource.data.markedAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      // Same-day corrections are allowed. The original markedAt is kept.
+      allow update: if activeStaff()
+        && validAttendance()
+        && resource.data.uid == request.auth.uid
+        && attendanceId == request.resource.data.date + '_' + request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // Everything else is locked down by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

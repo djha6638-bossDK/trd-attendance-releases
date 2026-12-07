@@ -1,0 +1,39 @@
+/// Versioned keys for locally cached data.
+///
+/// A cache key always includes the staff uid, so signing out and signing in
+/// with another account never shows the previous user's data.
+class CacheKeys {
+  CacheKeys._();
+
+  /// Bump this when the stored JSON shape changes. Old entries are ignored and
+  /// pruned automatically.
+  static const String namespace = 'trd.cache.v1';
+
+  /// All keys created by any cache version. Used while pruning.
+  static const String legacyNamespace = 'trd.cache.';
+
+  static String staff(String uid) => '$namespace.staff.$uid';
+
+  static String today(String uid, String dateKey) =>
+      '$namespace.today.$uid.$dateKey';
+
+  static String month(String uid, String monthKey) =>
+      '$namespace.month.$uid.$monthKey';
+
+  /// Returns the `yyyy-MM-dd` part of a cached day key, or null for another
+  /// key type.
+  static String? dateKeyFrom(String key, String uid) {
+    final prefix = '$namespace.today.$uid.';
+    if (!key.startsWith(prefix)) {
+      return null;
+    }
+    return key.substring(prefix.length);
+  }
+
+  static bool isAttendanceKeyFor(String key, String uid) =>
+      key.startsWith('$namespace.today.$uid.') ||
+      key.startsWith('$namespace.month.$uid.');
+
+  static bool isMonthKeyFor(String key, String uid) =>
+      key.startsWith('$namespace.month.$uid.');
+}

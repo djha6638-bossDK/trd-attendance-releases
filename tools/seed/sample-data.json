@@ -1,0 +1,45 @@
+{
+  "defaultPassword": "Kir@12345",
+  "staff": [
+    {
+      "empId": "KIR001",
+      "name": "Rahul Kumar",
+      "designation": "Technician",
+      "phone": "+919000000001",
+      "role": "staff",
+      "active": true
+    },
+    {
+      "empId": "KIR002",
+      "name": "Amit Singh",
+      "designation": "Operator",
+      "phone": "+919000000002",
+      "role": "staff",
+      "active": true
+    },
+    {
+      "empId": "KIR003",
+      "name": "Priya Sharma",
+      "designation": "Supervisor",
+      "phone": "+919000000003",
+      "role": "staff",
+      "active": true
+    },
+    {
+      "empId": "KIR004",
+      "name": "Suresh Yadav",
+      "designation": "Attendant",
+      "phone": "+919000000004",
+      "role": "staff",
+      "active": true
+    },
+    {
+      "empId": "KIRADMIN",
+      "name": "Office In-charge",
+      "designation": "In-charge",
+      "phone": "+919000000099",
+      "role": "admin",
+      "active": true
+    }
+  ]
+}

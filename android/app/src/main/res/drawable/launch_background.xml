@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Match the gradient used by SplashScreen in
+     lib/screens/splash/splash_screen.dart (top-left navy to bottom-right
+     teal). A plain white window background here used to show through as a
+     white strip on the right while the first Flutter frame was laid out. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="315"
+        android:centerColor="#FF0E5A7A"
+        android:endColor="#FF0F8B8D"
+        android:startColor="#FF0B3C5D"
+        android:type="linear" />
+</shape>

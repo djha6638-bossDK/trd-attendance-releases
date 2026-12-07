@@ -1,0 +1,13 @@
+{
+  "name": "kir-attendance-seed",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "seed:emulator": "node seed.mjs --emulator",
+    "seed:production": "node seed.mjs",
+    "check:emulator": "node smoke-test.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1"
+  }
+}

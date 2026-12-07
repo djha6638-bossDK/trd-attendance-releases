@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Middle color of the Flutter splash gradient. Used by the Android 12+
+         system splash so the launch window blends into the Flutter splash. -->
+    <color name="splash_background">#0E5A7A</color>
+</resources>
