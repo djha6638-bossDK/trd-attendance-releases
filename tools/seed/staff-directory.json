@@ -46,5 +46,6 @@
   {"empId": "12229801528", "name": "Ujjawal Dhar", "designation": "Assistant/TRD/KIR", "workingUnder": "SSE/IC/TRD/KIR", "gradePayLevel": "1", "role": "staff"},
   {"empId": "50714100808", "name": "Anuj Kumar", "designation": "TW-Driver/TRD/KIR", "workingUnder": "SSE/IC/TRD/KIR", "gradePayLevel": "4", "role": "staff"},
   {"empId": "1234", "name": "Owner DJ", "designation": "Tester", "workingUnder": "", "gradePayLevel": "", "role": "admin"},
-  {"empId": "9504080953", "name": "Ashish Verma", "designation": "Official", "workingUnder": "", "gradePayLevel": "", "role": "admin"}
+  {"empId": "9504080953", "name": "Ashish Verma", "designation": "Official", "workingUnder": "", "gradePayLevel": "", "role": "admin"},
+  {"empId": "12345678910", "name": "BossDK", "designation": "Owner", "workingUnder": "", "gradePayLevel": "", "role": "admin"}
 ]
