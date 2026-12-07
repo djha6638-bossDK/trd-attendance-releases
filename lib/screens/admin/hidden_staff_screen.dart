@@ -167,6 +167,13 @@ class HiddenStaffScreen extends ConsumerWidget {
                             const SizedBox(width: 8),
                             FilledButton.tonal(
                               onPressed: () => _unhide(context, ref, staff),
+                              // The theme's button minimum width is
+                              // infinite (full-width buttons in columns);
+                              // inside a Row that breaks layout, so this
+                              // button gets an explicit bounded size.
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(88, 40),
+                              ),
                               child: const Text('Unhide'),
                             ),
                           ],

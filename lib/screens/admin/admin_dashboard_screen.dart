@@ -10,10 +10,12 @@ import '../../data/models/staff.dart';
 import '../../data/models/staff_today_status.dart';
 import '../../providers/admin_providers.dart';
 import '../../providers/firebase_providers.dart';
+import '../../providers/update_providers.dart';
 import '../../widgets/app_info_dialog.dart';
 import '../../widgets/app_logo.dart';
 import '../../widgets/drawer_tile.dart';
 import '../../widgets/status_badge.dart';
+import '../../widgets/update_card.dart';
 import 'hidden_staff_screen.dart';
 
 /// Admin home: today's attendance for every staff member at a glance.
@@ -37,6 +39,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Future<void> _refresh() async {
     ref.invalidate(adminStaffListProvider(staff.uid));
     ref.invalidate(adminTodayAttendanceProvider(AppDate.todayKey()));
+    ref.invalidate(updateCheckProvider);
     try {
       await ref
           .refresh(adminDashboardProvider(staff.uid).future)
@@ -236,6 +239,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               )
               .toList();
 
+    // Same in-app update offer as the staff home — admins update too.
+    final updateInfo = ref.watch(updateCheckProvider).asData?.value;
+
     final marked = visible.where((row) => row.isMarked).length;
     final onDuty = visible.where((row) => row.isOnDuty).length;
     final rest = visible.where((row) => row.isRest).length;
@@ -286,6 +292,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
             children: [
+              if (updateInfo != null) ...[
+                UpdateCard(info: updateInfo),
+                const SizedBox(height: 16),
+              ],
               Row(
                 children: [
                   const Icon(

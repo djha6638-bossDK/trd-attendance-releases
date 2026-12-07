@@ -7,6 +7,8 @@ import 'package:staff_attendance/data/models/attendance_record.dart';
 import 'package:staff_attendance/data/models/staff.dart';
 import 'package:staff_attendance/data/models/staff_today_status.dart';
 import 'package:staff_attendance/providers/admin_providers.dart';
+import 'package:staff_attendance/providers/update_providers.dart';
+import 'package:staff_attendance/services/update_service.dart';
 import 'package:staff_attendance/screens/admin/admin_dashboard_screen.dart';
 
 void main() {
@@ -98,7 +100,10 @@ void main() {
     hidden: [hiddenUser],
   );
 
-  Future<void> pumpDashboard(WidgetTester tester) async {
+  Future<void> pumpDashboard(
+    WidgetTester tester, {
+    UpdateReleaseInfo? update,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -108,6 +113,7 @@ void main() {
           adminStaffMonthProvider.overrideWith(
             (ref, request) async => [rahulRecord],
           ),
+          updateCheckProvider.overrideWith((ref) async => update),
         ],
         child: MaterialApp(
           theme: AppTheme.light,
@@ -153,6 +159,21 @@ void main() {
     expect(find.text('Main gate'), findsWidgets);
     expect(find.textContaining('On duty 1'), findsWidgets);
     expect(find.text('Hide staff'), findsOneWidget);
+  });
+
+  testWidgets('shows update card when a newer release exists', (tester) async {
+    await pumpDashboard(
+      tester,
+      update: const UpdateReleaseInfo(
+        version: '9.9.9',
+        tag: 'v9.9.9',
+        apkUrl: 'https://example.com/TRD-Attendance-v9.9.9.apk',
+        apkFileName: 'TRD-Attendance-v9.9.9.apk',
+      ),
+    );
+
+    expect(find.text('New update available'), findsOneWidget);
+    expect(find.text('Update now'), findsOneWidget);
   });
 
   // Keep references used by fixtures readable for future tests.
